@@ -1,0 +1,5 @@
+-- Member 3 only: agree on UI authorization policy before enabling grants.
+-- This script intentionally creates NO login users and grants NO privileges.
+-- Define passenger, operations and reporting roles; restrict writes to approved
+-- operations, and enforce per-passenger authorization in the backend.
+-- Never grant unrestricted access to passenger data or payment records.

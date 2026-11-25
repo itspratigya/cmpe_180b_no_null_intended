@@ -1,0 +1,10 @@
+Flight status board: v_flight_status_board; optional flight filter.
+Staffing: v_trip_staffing; optional trip ID; trip_crew_complete(trip_id).
+Update status: update_flight_status(trip_id,new_status,event_time TIMESTAMPTZ optional).
+Assign crew: assign_crew(trip_id,crew_id,duty).
+Unassign crew: unassign_crew(trip_id,crew_id).
+Roster: trip_roster(trip_id).
+Crew schedule: crew_schedule(crew_id,from_date,to_date); dates interpreted in UTC.
+Available crew: available_crew(trip_id,duty).
+Reporting: v_trip_load and mv_monthly_route_revenue; optional date/route filters. Reports A1-A5/B1-B10 in queries.sql; adapt hardcoded windows to bound parameters for UI.
+Only authorized staff may update flight status or crew. Member 3 owns role/login configuration.
