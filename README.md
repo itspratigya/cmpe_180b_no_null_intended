@@ -10,6 +10,69 @@ Our project uses PostgreSQL to manage flights, passengers, bookings, tickets, pa
 - Member 2: Passengers, bookings, tickets and payments. Also handles integration, testing, results and GitHub.
 - Member 3: Flight trips, crew, pilots, reports, UI, backend and user roles.
 
+## Consolidated Database Setup
+
+All three members' SQL files have been combined into the `AirlineDatabase` folder to simplify database setup and UI integration.
+
+### Files
+
+| File | Description |
+|---|---|
+| `schema.sql` | Combined tables, constraints, functions, triggers, and views |
+| `data_gen.sql` | Combined sample data generation |
+| `run_all.sql` | Runs the schema and data generation scripts |
+| `tests.sql` | Combined integration tests |
+| `optimization.sql` | Database optimization and performance tests |
+
+### Database Setup
+
+Navigate to the consolidated folder:
+
+```bash
+cd AirlineDatabase
+```
+
+Create a new PostgreSQL database:
+
+```bash
+createdb airline_db
+```
+
+Run the complete database setup:
+
+```bash
+psql -d airline_db -v ON_ERROR_STOP=1 -v past_days=7 -v future_days=7 -v staff_days=8 -f run_all.sql
+```
+
+### Integration Testing
+
+```bash
+psql -d airline_db -v ON_ERROR_STOP=1 -f tests.sql
+```
+
+### Optimization Testing
+
+```bash
+psql -d airline_db -v ON_ERROR_STOP=1 -f optimization.sql
+```
+
+### Verify Database Tables
+
+```bash
+psql -d airline_db -c "\dt"
+```
+
+The database should contain 16 tables.
+
+### UI Integration
+
+The UI should connect to the database created using the consolidated SQL files. All existing database functions and views are available through the combined schema.
+
+The original member folders are retained for reference. Use the `AirlineDatabase` folder for final database setup and UI integration.
+
+For PostgreSQL installations requiring a specific username, add `-U username` to the PostgreSQL commands.
+
+
 ## File structure
 
 Each member has their own folder (`member1`, `member2`, `member3`). Each folder contains:
