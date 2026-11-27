@@ -1,0 +1,7 @@
+[client]
+# "minimal" hides the Deploy button (the three-dot menu stays)
+toolbarMode = "minimal"
+
+[theme]
+# always start in the light theme
+base = "light"

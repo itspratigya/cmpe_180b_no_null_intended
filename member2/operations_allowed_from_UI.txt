@@ -1,7 +1,0 @@
-Create passenger: INSERT INTO passengers(name,email,phone) VALUES ($1,$2,$3) RETURNING passenger_id; phone optional.
-Reserve: reserve_seat(passenger_id,trip_id,seat_id,fare,payment_method); returns booking ID. Backend must obtain fare from trusted trip data, not customer input.
-Cancel: cancel_booking(booking_id).
-Change seat: change_ticket_seat(ticket_id,new_seat_id).
-Itinerary: SELECT * FROM v_passenger_itinerary WHERE passenger_id=$1; passenger ID.
-Payment lookup: SELECT * FROM payments WHERE booking_id=$1; booking ID.
-Backend must check ownership and authorization for every operation; payment rows are simulated, not a real payment processor.
