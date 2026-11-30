@@ -1,0 +1,141 @@
+==========================================
+Operations allowed from UI :
+==========================================
+
+--------------- Operations : Airports, airlines, aircraft, routes, flights and seats. -----------------------------------------------
+
+All of these are read-only lookups.
+
+Notes for the UI/backend:
+- Date inputs are the local calendar date at the departure airport (what the user picks
+  in a date picker), format YYYY-MM-DD. The data itself is stored as TIMESTAMPTZ.
+- Columns ending in _local are already converted to the airport's local time, so the UI
+  can show them as is. Columns without _local are TIMESTAMPTZ (UTC).
+- Airport codes are 3 letters (SJC), flight numbers look like B6247. Both are case
+  insensitive.
+- Operations 7-10 and 12 need flight_trip_details (member 3) and tickets (member 2).
+
+
+1. Look up flight details
+   Query:   SELECT * FROM v_flight_details WHERE flight_number = :flight_number;
+   Inputs:  flight_number
+   Returns: airline, origin/destination and cities, number of stops and which ones,
+            distance, scheduled_departure_time/scheduled_arrival_time (TIMESTAMPTZ),
+            departs_local/arrives_local, flight_time, aircraft model and tail number,
+            seat counts per class
+   Example: SELECT * FROM v_flight_details WHERE flight_number = 'B6247';
+
+2. Search flights between two airports (schedule, no date)
+   Query:   SELECT * FROM search_flights(:from, :to);
+   Inputs:  from airport code, to airport code
+   Returns: flight_number, airline, stops, via, full_route, departs_local,
+            aircraft_model, route_id. Includes nonstops, one-stops, and flights where
+            you only ride part of the route.
+   Example: SELECT * FROM search_flights('SJC', 'JFK');
+
+3. Look up a route and its stops
+   Query:   SELECT * FROM route_points(:route_id);
+   Inputs:  route_id (from operation 1 or 2)
+   Returns: each airport on the route in order, type (ORIGIN / LAYOVER / TECHNICAL /
+            CREW_CHANGE / DESTINATION), layover minutes, leg miles, total miles
+   Example: SELECT * FROM route_points(1625);
+
+4. Flight schedule with times at every stop
+   Query:   SELECT * FROM flight_timeline(:flight_number, :date);
+   Inputs:  flight_number, date
+   Returns: each airport on the flight with arrive_time/depart_time (TIMESTAMPTZ) and
+            arrive_local/depart_local
+   Example: SELECT * FROM flight_timeline('AS310', '2026-12-01');
+
+5. Departures board for an airport
+   Query:   SELECT * FROM departures_board(:airport, :date);
+   Inputs:  airport code, date
+   Returns: depart_time, depart_local, flight_number, airline, destination,
+            destination_city, aircraft_model. Includes flights that are only stopping there.
+   Example: SELECT * FROM departures_board('SJC', '2026-12-01');
+
+6. Aircraft cabin layout
+   Query:   SELECT * FROM aircraft_seat_config(:aircraft_id);
+   Inputs:  aircraft_id (from operation 1)
+   Returns: each class with first row, last row, seats per row, number of seats
+   Example: SELECT * FROM aircraft_seat_config(1);
+
+7. Search flights on a date with seat availability (main search screen)
+   Query:   SELECT * FROM search_flights_on_date(:from, :to, :date, :class);
+   Inputs:  from airport code, to airport code, date,
+            class (optional: FIRST, BUSINESS, PREMIUM_ECONOMY, ECONOMY. leave out for all)
+   Returns: flight_number, airline, stops, full_route, planned_departure (TIMESTAMPTZ),
+            departs_local, trip_id, status, base_fare, total_seats, open_seats
+   Example: SELECT * FROM search_flights_on_date('SJC', 'JFK', '2026-12-01');
+            SELECT * FROM search_flights_on_date('SJC', 'JFK', '2026-12-01', 'FIRST');
+
+8. Seat map (for picking a seat)
+   Query:   SELECT * FROM seat_map(:flight_number, :date);
+   Inputs:  flight_number, date
+   Returns: one row per seat: trip_id, seat_id, seat_number, seat_row, seat_letter,
+            class, available (true/false). member 2's booking uses trip_id + seat_id.
+   Example: SELECT * FROM seat_map('B6247', '2026-12-01');
+
+9. Seat map as text (one line per row, taken seats show x)
+   Query:   SELECT * FROM seat_map_grid(:flight_number, :date);
+   Inputs:  flight_number, date
+   Returns: seat_row, class, seats (ex: "A x C D x F")
+   Example: SELECT * FROM seat_map_grid('B6247', '2026-12-01');
+
+10. Seat availability by class
+   Query:   SELECT * FROM seat_availability(:flight_number, :date);
+   Inputs:  flight_number, date
+   Returns: class, total, taken, open, percent_full
+   Example: SELECT * FROM seat_availability('B6247', '2026-12-01');
+
+11. Network reports (no inputs)
+   Query:   SELECT * FROM v_busiest_routes ORDER BY daily_flights DESC;
+            SELECT * FROM v_airport_connectivity ORDER BY daily_departures DESC;
+   Returns: busiest city pairs (daily flights, nonstop flights, number of airlines),
+            and for each airport the number of destinations, daily departures, airlines
+
+12. Departure time of a flight on a date (helper for the backend / member 3)
+   Query:   SELECT departure_on_date(:flight_number, :date);
+   Inputs:  flight_number, date
+   Returns: the TIMESTAMPTZ departure for that day. Use it for planned_departure when
+            creating trips. planned_arrival = this + v_flight_details.flight_time
+
+13. Dropdown lists (plain queries, no inputs)
+   Airports: SELECT airport_code, airport_name, city, country FROM airports ORDER BY city;
+   Airlines: SELECT airline_id, iata_code, name FROM airlines ORDER BY name;
+
+
+
+
+
+
+
+---------------------- Operations : Passengers, bookings, tickets and payments. ------------------------------
+
+
+1. Create passenger: INSERT INTO passengers(name,email,phone) VALUES ($1,$2,$3) RETURNING passenger_id; phone optional.
+2. Reserve: reserve_seat(passenger_id,trip_id,seat_id,fare,payment_method); returns booking ID. Backend must obtain fare from trusted trip data, not customer input.
+3. Cancel: cancel_booking(booking_id).
+4. Change seat: change_ticket_seat(ticket_id,new_seat_id).
+5. Itinerary: SELECT * FROM v_passenger_itinerary WHERE passenger_id=$1; passenger ID.
+6. Payment lookup: SELECT * FROM payments WHERE booking_id=$1; booking ID.
+
+
+
+----------------------- Operations : Flight trips, crew, pilots -----------------------------------
+
+
+
+1. Update flight status        -- function : update_flight_status(p_trip_id INT, p_new_status TEXT, p_event_time TIMESTAMPTZ)
+2. Assign crew to a trip     -- function : assign_crew(p_trip_id INT, p_crew_id INT, p_duty TEXT)
+3. Unassign crew to a trip   -- function : unassign_crew(p_trip_id INT, p_crew_id INT)
+4. Lookup crew roster of one trip  --function : trip_roster(p_trip_id INT)
+5. Lookup One person's schedule between two dates  --function : crew_schedule(p_crew_id INT, p_from TIMESTAMPTZ, p_to TIMESTAMPTZ)
+6. Lookup avaiable crew for a duty  --function : available_crew(p_trip_id INT, p_duty TEXT)
+7. Lookup Departure board: trips around "now" with route, status and crew check    --view : v_flight_status_board
+
+
+Finance and Analytics related operations:
+8. Lookup data associated with each trip like seats, seats sold, load factor, revenue    --view : v_trip_load
+9. Lookup monthly summary of dashboards   --view : mv_monthly_route_revenue
+
