@@ -4,5 +4,6 @@
 
 \ir schema.sql
 \ir data_gen.sql
+\ir roles.sql
 
 \dt
