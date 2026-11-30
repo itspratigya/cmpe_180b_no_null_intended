@@ -1,503 +1,624 @@
 SET
-Pager usage is off.
-==================== INDEX SCANS DISCOURAGED ====================
 BEGIN
 SET
 SET
 SET
-q1 - SJC to JFK today with open seats
-                                                          QUERY PLAN                                                           
--------------------------------------------------------------------------------------------------------------------------------
- Sort (actual time=24.315..24.317 rows=5.00 loops=1)
+                                            QUERY PLAN                                             
+---------------------------------------------------------------------------------------------------
+ Sort (actual time=0.409..0.411 rows=1.00 loops=1)
    Sort Key: f.scheduled_departure_time
    Sort Method: quicksort  Memory: 25kB
-   Buffers: shared hit=6494
-   ->  Hash Join (actual time=6.614..24.295 rows=5.00 loops=1)
-         Hash Cond: ((t.flight_number)::text = (f.flight_number)::text)
-         Buffers: shared hit=6491
-         ->  Seq Scan on flight_trip_details t (actual time=0.472..2.434 rows=2642.00 loops=1)
-               Filter: (trip_date = CURRENT_DATE)
-               Rows Removed by Filter: 36988
-               Buffers: shared hit=713
-         ->  Hash (actual time=0.267..0.268 rows=5.00 loops=1)
-               Buckets: 1024  Batches: 1  Memory Usage: 9kB
-               Buffers: shared hit=33
-               ->  Hash Join (actual time=0.109..0.264 rows=5.00 loops=1)
-                     Hash Cond: (f.route_id = r.route_id)
-                     Buffers: shared hit=33
-                     ->  Seq Scan on flights f (actual time=0.006..0.088 rows=2642.00 loops=1)
-                           Buffers: shared hit=23
-                     ->  Hash (actual time=0.068..0.069 rows=2.00 loops=1)
-                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                           Buffers: shared hit=10
-                           ->  Seq Scan on routes r (actual time=0.042..0.065 rows=2.00 loops=1)
-                                 Filter: ((departure_airport_code = 'SJC'::bpchar) AND (arrival_airport_code = 'JFK'::bpchar))
-                                 Rows Removed by Filter: 1683
-                                 Buffers: shared hit=10
+   Buffers: shared hit=69
+   InitPlan 3
+     ->  Aggregate (actual time=0.013..0.013 rows=1.00 loops=1)
+           Buffers: shared hit=1
+           ->  Seq Scan on flights (actual time=0.004..0.006 rows=57.00 loops=1)
+                 Buffers: shared hit=1
+   ->  Nested Loop (actual time=0.340..0.389 rows=1.00 loops=1)
+         Buffers: shared hit=66
+         ->  Hash Join (actual time=0.075..0.115 rows=1.00 loops=1)
+               Hash Cond: ((t.flight_number)::text = (f.flight_number)::text)
+               Buffers: shared hit=15
+               ->  Seq Scan on flight_trip_details t (actual time=0.037..0.076 rows=57.00 loops=1)
+                     Filter: (trip_date = CURRENT_DATE)
+                     Rows Removed by Filter: 627
+                     Buffers: shared hit=13
+               ->  Hash (actual time=0.025..0.025 rows=1.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                     Buffers: shared hit=2
+                     ->  Seq Scan on flights f (actual time=0.019..0.021 rows=1.00 loops=1)
+                           Filter: (route_id = (InitPlan 3).col1)
+                           Rows Removed by Filter: 56
+                           Buffers: shared hit=2
+         ->  Seq Scan on routes r (actual time=0.005..0.013 rows=1.00 loops=1)
+               Filter: (route_id = (InitPlan 3).col1)
+               Rows Removed by Filter: 55
+               Buffers: shared hit=4
          SubPlan 1
-           ->  Aggregate (actual time=4.231..4.231 rows=1.00 loops=5)
-                 Buffers: shared hit=5660
-                 ->  Seq Scan on seats s (actual time=2.054..4.223 rows=206.00 loops=5)
+           ->  Aggregate (actual time=0.144..0.144 rows=1.00 loops=1)
+                 Buffers: shared hit=26
+                 ->  Seq Scan on seats s (actual time=0.056..0.141 rows=127.00 loops=1)
                        Filter: (aircraft_id = t.aircraft_id)
-                       Rows Removed by Filter: 175762
-                       Buffers: shared hit=5660
+                       Rows Removed by Filter: 3845
+                       Buffers: shared hit=26
          SubPlan 2
-           ->  Aggregate (actual time=0.068..0.068 rows=1.00 loops=5)
-                 Buffers: shared hit=85
-                 ->  Seq Scan on tickets k (actual time=0.065..0.065 rows=0.00 loops=5)
+           ->  Aggregate (actual time=0.113..0.113 rows=1.00 loops=1)
+                 Buffers: shared hit=21
+                 ->  Seq Scan on tickets k (actual time=0.045..0.112 rows=3.00 loops=1)
                        Filter: ((trip_id = t.trip_id) AND ((status)::text = 'ACTIVE'::text))
-                       Rows Removed by Filter: 2000
-                       Buffers: shared hit=85
+                       Rows Removed by Filter: 2397
+                       Buffers: shared hit=21
  Planning:
-   Buffers: shared hit=648
- Planning Time: 7.139 ms
- Execution Time: 24.402 ms
-(44 rows)
+   Buffers: shared hit=542
+ Planning Time: 7.934 ms
+ Execution Time: 0.500 ms
+(47 rows)
 
-q2 - seat map for one flight
-                                                QUERY PLAN                                                
-----------------------------------------------------------------------------------------------------------
- Hash Left Join (actual time=3.765..12.315 rows=166.00 loops=1)
-   Hash Cond: ((t.trip_id = k.trip_id) AND (s.seat_id = k.seat_id))
-   Buffers: shared hit=2575
+                                                   QUERY PLAN                                                   
+----------------------------------------------------------------------------------------------------------------
+ Hash Right Join (actual time=0.480..0.563 rows=161.00 loops=1)
+   Hash Cond: ((k.trip_id = t.trip_id) AND (k.seat_id = s.seat_id))
+   Buffers: shared hit=73
    InitPlan 1
-     ->  Aggregate (actual time=1.539..1.539 rows=1.00 loops=1)
-           Buffers: shared hit=713
-           ->  Seq Scan on flight_trip_details (actual time=0.113..1.293 rows=2642.00 loops=1)
+     ->  Aggregate (actual time=0.039..0.039 rows=1.00 loops=1)
+           Buffers: shared hit=13
+           ->  Seq Scan on flight_trip_details (actual time=0.006..0.028 rows=57.00 loops=1)
                  Filter: (trip_date = CURRENT_DATE)
-                 Rows Removed by Filter: 36988
-                 Buffers: shared hit=713
-   ->  Hash Join (actual time=3.488..12.025 rows=166.00 loops=1)
-         Hash Cond: (s.aircraft_id = t.aircraft_id)
-         Buffers: shared hit=2558
-         ->  Seq Scan on seats s (actual time=0.004..4.092 rows=175968.00 loops=1)
-               Buffers: shared hit=1132
-         ->  Hash (actual time=2.773..2.773 rows=1.00 loops=1)
-               Buckets: 1024  Batches: 1  Memory Usage: 9kB
-               Buffers: shared hit=1426
-               ->  Seq Scan on flight_trip_details t (actual time=1.614..2.771 rows=1.00 loops=1)
-                     Filter: (((flight_number)::text = (InitPlan 1).col1) AND (trip_date = CURRENT_DATE))
-                     Rows Removed by Filter: 39629
-                     Buffers: shared hit=1426
-   ->  Hash (actual time=0.273..0.273 rows=2000.00 loops=1)
-         Buckets: 2048  Batches: 1  Memory Usage: 102kB
-         Buffers: shared hit=17
-         ->  Seq Scan on tickets k (actual time=0.003..0.159 rows=2000.00 loops=1)
-               Filter: ((status)::text = 'ACTIVE'::text)
-               Buffers: shared hit=17
+                 Rows Removed by Filter: 627
+                 Buffers: shared hit=13
+   ->  Seq Scan on tickets k (actual time=0.008..0.122 rows=2400.00 loops=1)
+         Filter: ((status)::text = 'ACTIVE'::text)
+         Buffers: shared hit=21
+   ->  Hash (actual time=0.338..0.338 rows=161.00 loops=1)
+         Buckets: 1024  Batches: 1  Memory Usage: 17kB
+         Buffers: shared hit=52
+         ->  Hash Join (actual time=0.079..0.323 rows=161.00 loops=1)
+               Hash Cond: (s.aircraft_id = t.aircraft_id)
+               Buffers: shared hit=52
+               ->  Seq Scan on seats s (actual time=0.004..0.105 rows=3972.00 loops=1)
+                     Buffers: shared hit=26
+               ->  Hash (actual time=0.071..0.071 rows=1.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                     Buffers: shared hit=26
+                     ->  Seq Scan on flight_trip_details t (actual time=0.066..0.067 rows=1.00 loops=1)
+                           Filter: (((flight_number)::text = (InitPlan 1).col1) AND (trip_date = CURRENT_DATE))
+                           Rows Removed by Filter: 683
+                           Buffers: shared hit=26
  Planning:
-   Buffers: shared hit=43
- Planning Time: 0.373 ms
- Execution Time: 12.343 ms
+   Buffers: shared hit=122
+ Planning Time: 0.549 ms
+ Execution Time: 0.594 ms
 (32 rows)
 
-q3 - flights stopping at ORD
-                                            QUERY PLAN                                            
---------------------------------------------------------------------------------------------------
- Hash Join (actual time=0.168..0.308 rows=48.00 loops=1)
-   Hash Cond: (f.route_id = r.route_id)
-   Buffers: shared hit=37
-   ->  Seq Scan on flights f (actual time=0.005..0.084 rows=2642.00 loops=1)
-         Buffers: shared hit=23
-   ->  Hash (actual time=0.132..0.132 rows=27.00 loops=1)
-         Buckets: 1024  Batches: 1  Memory Usage: 10kB
-         Buffers: shared hit=14
-         ->  Hash Join (actual time=0.100..0.129 rows=27.00 loops=1)
-               Hash Cond: (r.route_id = rs.route_id)
-               Buffers: shared hit=14
-               ->  Seq Scan on routes r (actual time=0.004..0.043 rows=1685.00 loops=1)
-                     Buffers: shared hit=10
-               ->  Hash (actual time=0.027..0.028 rows=27.00 loops=1)
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Hash Join (actual time=0.043..0.044 rows=1.00 loops=1)
+   Hash Cond: (r.route_id = rs.route_id)
+   Buffers: shared hit=7
+   InitPlan 1
+     ->  Aggregate (actual time=0.010..0.011 rows=1.00 loops=1)
+           Buffers: shared hit=1
+           ->  Seq Scan on route_stops (actual time=0.002..0.002 rows=11.00 loops=1)
+                 Buffers: shared hit=1
+   ->  Seq Scan on routes r (actual time=0.004..0.006 rows=56.00 loops=1)
+         Buffers: shared hit=4
+   ->  Hash (actual time=0.032..0.032 rows=1.00 loops=1)
+         Buckets: 1024  Batches: 1  Memory Usage: 9kB
+         Buffers: shared hit=3
+         ->  Hash Join (actual time=0.028..0.031 rows=1.00 loops=1)
+               Hash Cond: (f.route_id = rs.route_id)
+               Buffers: shared hit=3
+               ->  Seq Scan on flights f (actual time=0.002..0.004 rows=57.00 loops=1)
+                     Buffers: shared hit=1
+               ->  Hash (actual time=0.017..0.018 rows=1.00 loops=1)
                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                     Buffers: shared hit=4
-                     ->  Seq Scan on route_stops rs (actual time=0.005..0.025 rows=27.00 loops=1)
-                           Filter: (airport_code = 'ORD'::bpchar)
-                           Rows Removed by Filter: 472
-                           Buffers: shared hit=4
+                     Buffers: shared hit=2
+                     ->  Seq Scan on route_stops rs (actual time=0.016..0.017 rows=1.00 loops=1)
+                           Filter: (airport_code = (InitPlan 1).col1)
+                           Rows Removed by Filter: 10
+                           Buffers: shared hit=2
  Planning:
-   Buffers: shared hit=103
- Planning Time: 1.666 ms
- Execution Time: 0.327 ms
-(24 rows)
+   Buffers: shared hit=110
+ Planning Time: 1.904 ms
+ Execution Time: 0.062 ms
+(29 rows)
 
-q4 - departures from SJC
-                                      QUERY PLAN                                      
---------------------------------------------------------------------------------------
- Sort (actual time=0.226..0.229 rows=103.00 loops=1)
-   Sort Key: f.scheduled_departure_time
-   Sort Method: quicksort  Memory: 29kB
-   Buffers: shared hit=33
-   ->  Hash Join (actual time=0.079..0.210 rows=103.00 loops=1)
-         Hash Cond: (f.route_id = r.route_id)
-         Buffers: shared hit=33
-         ->  Seq Scan on flights f (actual time=0.003..0.065 rows=2642.00 loops=1)
-               Buffers: shared hit=23
-         ->  Hash (actual time=0.051..0.051 rows=45.00 loops=1)
-               Buckets: 1024  Batches: 1  Memory Usage: 10kB
-               Buffers: shared hit=10
-               ->  Seq Scan on routes r (actual time=0.029..0.048 rows=45.00 loops=1)
-                     Filter: (departure_airport_code = 'SJC'::bpchar)
-                     Rows Removed by Filter: 1640
-                     Buffers: shared hit=10
- Planning:
-   Buffers: shared hit=13
- Planning Time: 0.088 ms
- Execution Time: 0.239 ms
-(20 rows)
-
-ROLLBACK
-==================== NORMAL PLANNER ====================
-q1 - SJC to JFK today with open seats
-                                                                     QUERY PLAN                                                                     
-----------------------------------------------------------------------------------------------------------------------------------------------------
- Sort (actual time=0.157..0.157 rows=5.00 loops=1)
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Sort (actual time=0.067..0.068 rows=3.00 loops=1)
    Sort Key: f.scheduled_departure_time
    Sort Method: quicksort  Memory: 25kB
-   Buffers: shared hit=48
-   ->  Nested Loop (actual time=0.077..0.154 rows=5.00 loops=1)
-         Buffers: shared hit=48
-         ->  Nested Loop (actual time=0.027..0.033 rows=5.00 loops=1)
-               Buffers: shared hit=11
-               ->  Index Scan using idx_routes_dep_arr on routes r (actual time=0.011..0.012 rows=2.00 loops=1)
-                     Index Cond: ((departure_airport_code = 'SJC'::bpchar) AND (arrival_airport_code = 'JFK'::bpchar))
+   Buffers: shared hit=10
+   InitPlan 1
+     ->  Aggregate (actual time=0.037..0.037 rows=1.00 loops=1)
+           Buffers: shared hit=5
+           ->  Hash Join (actual time=0.022..0.029 rows=57.00 loops=1)
+                 Hash Cond: (f2.route_id = r2.route_id)
+                 Buffers: shared hit=5
+                 ->  Seq Scan on flights f2 (actual time=0.004..0.006 rows=57.00 loops=1)
+                       Buffers: shared hit=1
+                 ->  Hash (actual time=0.014..0.015 rows=56.00 loops=1)
+                       Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                       Buffers: shared hit=4
+                       ->  Seq Scan on routes r2 (actual time=0.002..0.006 rows=56.00 loops=1)
+                             Buffers: shared hit=4
+   ->  Hash Join (actual time=0.058..0.061 rows=3.00 loops=1)
+         Hash Cond: (f.route_id = r.route_id)
+         Buffers: shared hit=10
+         ->  Seq Scan on flights f (actual time=0.004..0.005 rows=57.00 loops=1)
+               Buffers: shared hit=1
+         ->  Hash (actual time=0.049..0.049 rows=3.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=9
+               ->  Seq Scan on routes r (actual time=0.043..0.046 rows=3.00 loops=1)
+                     Filter: (departure_airport_code = (InitPlan 1).col1)
+                     Rows Removed by Filter: 53
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=20
+ Planning Time: 0.139 ms
+ Execution Time: 0.085 ms
+(33 rows)
+
+ROLLBACK
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=0.069..0.070 rows=1.00 loops=1)
+   Sort Key: f.scheduled_departure_time
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=15
+   InitPlan 4
+     ->  Result (actual time=0.007..0.007 rows=1.00 loops=1)
+           Buffers: shared hit=2
+           InitPlan 3
+             ->  Limit (actual time=0.006..0.006 rows=1.00 loops=1)
+                   Buffers: shared hit=2
+                   ->  Index Only Scan using idx_flights_route_time on flights (actual time=0.005..0.005 rows=1.00 loops=1)
+                         Heap Fetches: 1
+                         Index Searches: 1
+                         Buffers: shared hit=2
+   ->  Nested Loop (actual time=0.065..0.066 rows=1.00 loops=1)
+         Buffers: shared hit=15
+         ->  Nested Loop (actual time=0.022..0.024 rows=1.00 loops=1)
+               Buffers: shared hit=6
+               ->  Index Only Scan using routes_pkey on routes r (actual time=0.012..0.012 rows=1.00 loops=1)
+                     Index Cond: (route_id = (InitPlan 4).col1)
+                     Heap Fetches: 0
                      Index Searches: 1
-                     Buffers: shared hit=4
-               ->  Bitmap Heap Scan on flights f (actual time=0.008..0.009 rows=2.50 loops=2)
-                     Recheck Cond: (r.route_id = route_id)
-                     Heap Blocks: exact=3
-                     Buffers: shared hit=7
-                     ->  Bitmap Index Scan on idx_flights_route_time (actual time=0.004..0.004 rows=2.50 loops=2)
-                           Index Cond: (route_id = r.route_id)
-                           Index Searches: 2
-                           Buffers: shared hit=4
-         ->  Index Scan using flight_trip_details_flight_number_trip_date_key on flight_trip_details t (actual time=0.004..0.004 rows=1.00 loops=5)
+                     Buffers: shared hit=5
+               ->  Seq Scan on flights f (actual time=0.010..0.011 rows=1.00 loops=1)
+                     Filter: (route_id = (InitPlan 4).col1)
+                     Rows Removed by Filter: 56
+                     Buffers: shared hit=1
+         ->  Index Scan using flight_trip_details_flight_number_trip_date_key on flight_trip_details t (actual time=0.011..0.011 rows=1.00 loops=1)
                Index Cond: (((flight_number)::text = (f.flight_number)::text) AND (trip_date = CURRENT_DATE))
-               Index Searches: 5
-               Buffers: shared hit=15
+               Index Searches: 1
+               Buffers: shared hit=3
          SubPlan 1
-           ->  Aggregate (actual time=0.016..0.016 rows=1.00 loops=5)
-                 Buffers: shared hit=12
-                 ->  Index Only Scan using idx_seats_aircraft_class on seats s (actual time=0.004..0.011 rows=206.00 loops=5)
+           ->  Aggregate (actual time=0.021..0.021 rows=1.00 loops=1)
+                 Buffers: shared hit=3
+                 ->  Index Only Scan using idx_seats_aircraft_class on seats s (actual time=0.012..0.016 rows=127.00 loops=1)
                        Index Cond: (aircraft_id = t.aircraft_id)
-                       Heap Fetches: 150
-                       Index Searches: 5
-                       Buffers: shared hit=12
+                       Heap Fetches: 0
+                       Index Searches: 1
+                       Buffers: shared hit=3
          SubPlan 2
-           ->  Aggregate (actual time=0.003..0.003 rows=1.00 loops=5)
-                 Buffers: shared hit=10
-                 ->  Index Only Scan using unique_active_seat on tickets k (actual time=0.003..0.003 rows=0.00 loops=5)
+           ->  Aggregate (actual time=0.008..0.008 rows=1.00 loops=1)
+                 Buffers: shared hit=3
+                 ->  Index Only Scan using unique_active_seat on tickets k (actual time=0.007..0.007 rows=3.00 loops=1)
                        Index Cond: (trip_id = t.trip_id)
                        Heap Fetches: 0
-                       Index Searches: 5
-                       Buffers: shared hit=10
+                       Index Searches: 1
+                       Buffers: shared hit=3
  Planning:
-   Buffers: shared hit=27
- Planning Time: 0.237 ms
- Execution Time: 0.198 ms
-(44 rows)
+   Buffers: shared hit=4
+ Planning Time: 0.234 ms
+ Execution Time: 0.111 ms
+(51 rows)
 
-q2 - seat map for one flight
                                                                            QUERY PLAN                                                                            
 -----------------------------------------------------------------------------------------------------------------------------------------------------------------
- Hash Right Join (actual time=0.253..0.263 rows=166.00 loops=1)
-   Hash Cond: ((k.trip_id = t.trip_id) AND (k.seat_id = s.seat_id))
-   Buffers: shared hit=30
+ Nested Loop Left Join (actual time=0.064..0.121 rows=161.00 loops=1)
+   Join Filter: (k.seat_id = s.seat_id)
+   Rows Removed by Join Filter: 320
+   Buffers: shared hit=17
    InitPlan 2
-     ->  Result (actual time=0.035..0.035 rows=1.00 loops=1)
+     ->  Result (actual time=0.031..0.032 rows=1.00 loops=1)
            Buffers: shared hit=5
            InitPlan 1
-             ->  Limit (actual time=0.034..0.034 rows=1.00 loops=1)
+             ->  Limit (actual time=0.030..0.031 rows=1.00 loops=1)
                    Buffers: shared hit=5
-                   ->  Index Only Scan using flight_trip_details_flight_number_trip_date_key on flight_trip_details (actual time=0.032..0.032 rows=1.00 loops=1)
+                   ->  Index Only Scan using flight_trip_details_flight_number_trip_date_key on flight_trip_details (actual time=0.030..0.030 rows=1.00 loops=1)
                          Index Cond: ((flight_number IS NOT NULL) AND (trip_date = CURRENT_DATE))
                          Heap Fetches: 0
                          Index Searches: 1
                          Buffers: shared hit=5
-   ->  Seq Scan on tickets k (actual time=0.006..0.097 rows=2000.00 loops=1)
-         Filter: ((status)::text = 'ACTIVE'::text)
-         Buffers: shared hit=17
-   ->  Hash (actual time=0.077..0.078 rows=166.00 loops=1)
-         Buckets: 1024  Batches: 1  Memory Usage: 17kB
+   ->  Nested Loop (actual time=0.053..0.067 rows=161.00 loops=1)
          Buffers: shared hit=13
-         ->  Nested Loop (actual time=0.046..0.063 rows=166.00 loops=1)
-               Buffers: shared hit=13
-               ->  Index Scan using flight_trip_details_flight_number_trip_date_key on flight_trip_details t (actual time=0.040..0.040 rows=1.00 loops=1)
-                     Index Cond: (((flight_number)::text = (InitPlan 2).col1) AND (trip_date = CURRENT_DATE))
-                     Index Searches: 1
-                     Buffers: shared hit=8
-               ->  Index Scan using idx_seats_aircraft_class on seats s (actual time=0.005..0.013 rows=166.00 loops=1)
+         ->  Index Scan using flight_trip_details_flight_number_trip_date_key on flight_trip_details t (actual time=0.035..0.035 rows=1.00 loops=1)
+               Index Cond: (((flight_number)::text = (InitPlan 2).col1) AND (trip_date = CURRENT_DATE))
+               Index Searches: 1
+               Buffers: shared hit=8
+         ->  Bitmap Heap Scan on seats s (actual time=0.017..0.023 rows=161.00 loops=1)
+               Recheck Cond: (t.aircraft_id = aircraft_id)
+               Heap Blocks: exact=3
+               Buffers: shared hit=5
+               ->  Bitmap Index Scan on idx_seats_aircraft_class (actual time=0.009..0.009 rows=162.00 loops=1)
                      Index Cond: (aircraft_id = t.aircraft_id)
                      Index Searches: 1
-                     Buffers: shared hit=5
+                     Buffers: shared hit=2
+   ->  Memoize (actual time=0.000..0.000 rows=2.00 loops=161)
+         Cache Key: t.trip_id
+         Cache Mode: logical
+         Hits: 160  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+         Buffers: shared hit=4
+         ->  Index Scan using idx_tickets_trip on tickets k (actual time=0.005..0.005 rows=2.00 loops=1)
+               Index Cond: (trip_id = t.trip_id)
+               Filter: ((status)::text = 'ACTIVE'::text)
+               Index Searches: 1
+               Buffers: shared hit=4
  Planning:
-   Buffers: shared hit=17
- Planning Time: 0.266 ms
- Execution Time: 0.285 ms
-(34 rows)
+   Buffers: shared hit=19
+ Planning Time: 0.245 ms
+ Execution Time: 0.149 ms
+(43 rows)
 
-q3 - flights stopping at ORD
-                                                     QUERY PLAN                                                     
---------------------------------------------------------------------------------------------------------------------
- Nested Loop (actual time=0.104..0.159 rows=48.00 loops=1)
-   Buffers: shared hit=106
-   ->  Hash Join (actual time=0.095..0.125 rows=27.00 loops=1)
-         Hash Cond: (r.route_id = rs.route_id)
-         Buffers: shared hit=16
-         ->  Seq Scan on routes r (actual time=0.005..0.046 rows=1685.00 loops=1)
-               Buffers: shared hit=10
-         ->  Hash (actual time=0.023..0.023 rows=27.00 loops=1)
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop (actual time=0.027..0.031 rows=1.00 loops=1)
+   Join Filter: (rs.route_id = r.route_id)
+   Buffers: shared hit=7
+   InitPlan 2
+     ->  Result (actual time=0.007..0.008 rows=1.00 loops=1)
+           Buffers: shared hit=2
+           InitPlan 1
+             ->  Limit (actual time=0.006..0.007 rows=1.00 loops=1)
+                   Buffers: shared hit=2
+                   ->  Index Only Scan using idx_route_stops_airport on route_stops (actual time=0.006..0.006 rows=1.00 loops=1)
+                         Heap Fetches: 0
+                         Index Searches: 1
+                         Buffers: shared hit=2
+   ->  Hash Join (actual time=0.022..0.026 rows=1.00 loops=1)
+         Hash Cond: (f.route_id = rs.route_id)
+         Buffers: shared hit=4
+         ->  Seq Scan on flights f (actual time=0.005..0.006 rows=57.00 loops=1)
+               Buffers: shared hit=1
+         ->  Hash (actual time=0.013..0.013 rows=1.00 loops=1)
                Buckets: 1024  Batches: 1  Memory Usage: 9kB
-               Buffers: shared hit=6
-               ->  Bitmap Heap Scan on route_stops rs (actual time=0.017..0.021 rows=27.00 loops=1)
-                     Recheck Cond: (airport_code = 'ORD'::bpchar)
-                     Heap Blocks: exact=4
-                     Buffers: shared hit=6
-                     ->  Bitmap Index Scan on idx_route_stops_airport (actual time=0.013..0.013 rows=27.00 loops=1)
-                           Index Cond: (airport_code = 'ORD'::bpchar)
-                           Index Searches: 1
-                           Buffers: shared hit=2
-   ->  Index Scan using idx_flights_route_time on flights f (actual time=0.001..0.001 rows=1.78 loops=27)
-         Index Cond: (route_id = r.route_id)
-         Index Searches: 27
-         Buffers: shared hit=90
+               Buffers: shared hit=3
+               ->  Seq Scan on route_stops rs (actual time=0.011..0.011 rows=1.00 loops=1)
+                     Filter: (airport_code = (InitPlan 2).col1)
+                     Rows Removed by Filter: 10
+                     Buffers: shared hit=3
+   ->  Index Scan using routes_pkey on routes r (actual time=0.004..0.004 rows=1.00 loops=1)
+         Index Cond: (route_id = f.route_id)
+         Index Searches: 1
+         Buffers: shared hit=3
  Planning:
-   Buffers: shared hit=32
- Planning Time: 0.187 ms
- Execution Time: 0.175 ms
-(26 rows)
+   Buffers: shared hit=23
+ Planning Time: 0.192 ms
+ Execution Time: 0.051 ms
+(33 rows)
 
-q4 - departures from SJC
-                                                  QUERY PLAN                                                   
----------------------------------------------------------------------------------------------------------------
- Sort (actual time=0.201..0.204 rows=103.00 loops=1)
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Sort (actual time=0.053..0.053 rows=3.00 loops=1)
    Sort Key: f.scheduled_departure_time
-   Sort Method: quicksort  Memory: 29kB
-   Buffers: shared hit=28
-   ->  Hash Join (actual time=0.056..0.187 rows=103.00 loops=1)
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=10
+   InitPlan 1
+     ->  Aggregate (actual time=0.030..0.031 rows=1.00 loops=1)
+           Buffers: shared hit=5
+           ->  Hash Join (actual time=0.016..0.022 rows=57.00 loops=1)
+                 Hash Cond: (f2.route_id = r2.route_id)
+                 Buffers: shared hit=5
+                 ->  Seq Scan on flights f2 (actual time=0.003..0.004 rows=57.00 loops=1)
+                       Buffers: shared hit=1
+                 ->  Hash (actual time=0.010..0.010 rows=56.00 loops=1)
+                       Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                       Buffers: shared hit=4
+                       ->  Seq Scan on routes r2 (actual time=0.002..0.005 rows=56.00 loops=1)
+                             Buffers: shared hit=4
+   ->  Hash Join (actual time=0.045..0.047 rows=3.00 loops=1)
          Hash Cond: (f.route_id = r.route_id)
-         Buffers: shared hit=28
-         ->  Seq Scan on flights f (actual time=0.006..0.067 rows=2642.00 loops=1)
-               Buffers: shared hit=23
-         ->  Hash (actual time=0.020..0.021 rows=45.00 loops=1)
-               Buckets: 1024  Batches: 1  Memory Usage: 10kB
-               Buffers: shared hit=5
-               ->  Bitmap Heap Scan on routes r (actual time=0.013..0.016 rows=45.00 loops=1)
-                     Recheck Cond: (departure_airport_code = 'SJC'::bpchar)
-                     Heap Blocks: exact=3
-                     Buffers: shared hit=5
-                     ->  Bitmap Index Scan on idx_routes_dep_arr (actual time=0.009..0.009 rows=46.00 loops=1)
-                           Index Cond: (departure_airport_code = 'SJC'::bpchar)
-                           Index Searches: 1
-                           Buffers: shared hit=2
+         Buffers: shared hit=10
+         ->  Seq Scan on flights f (actual time=0.004..0.005 rows=57.00 loops=1)
+               Buffers: shared hit=1
+         ->  Hash (actual time=0.037..0.037 rows=3.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=9
+               ->  Seq Scan on routes r (actual time=0.034..0.036 rows=3.00 loops=1)
+                     Filter: (departure_airport_code = (InitPlan 1).col1)
+                     Rows Removed by Filter: 53
+                     Buffers: shared hit=9
  Planning:
-   Buffers: shared hit=13
- Planning Time: 0.123 ms
- Execution Time: 0.219 ms
-(24 rows)
+   Buffers: shared hit=20
+ Planning Time: 0.142 ms
+ Execution Time: 0.070 ms
+(33 rows)
 
 BEGIN
 SET
 SET
 SET
-                                                                         QUERY PLAN                                                                          
--------------------------------------------------------------------------------------------------------------------------------------------------------------
- Nested Loop  (cost=1299.95..4914.04 rows=1 width=90) (actual time=2.962..11.674 rows=1.00 loops=1)
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=420.99..581.68 rows=2 width=90) (actual time=2.838..3.052 rows=2.00 loops=1)
    Join Filter: (b.booking_id = t.booking_id)
-   Buffers: shared hit=1877
-   ->  Nested Loop  (cost=1299.95..4874.03 rows=1 width=72) (actual time=2.939..11.651 rows=1.00 loops=1)
-         Buffers: shared hit=1872
-         ->  Hash Join  (cost=1299.95..4851.52 rows=1 width=59) (actual time=2.902..11.593 rows=1.00 loops=1)
+   Rows Removed by Join Filter: 1
+   Buffers: shared hit=172
+   InitPlan 1
+     ->  Aggregate  (cost=345.15..345.16 rows=1 width=4) (actual time=2.429..2.431 rows=1.00 loops=1)
+           Buffers: shared hit=90
+           ->  Hash Join  (cost=260.76..338.85 rows=2520 width=4) (actual time=1.108..2.348 rows=2400.00 loops=1)
+                 Hash Cond: ((p_1.passenger_id = b_1.passenger_id) AND (t_1.booking_id = b_1.booking_id))
+                 Buffers: shared hit=90
+                 ->  Hash Join  (cost=182.76..248.25 rows=2400 width=12) (actual time=0.743..1.702 rows=2400.00 loops=1)
+                       Hash Cond: (t_1.seat_id = s_1.seat_id)
+                       Buffers: shared hit=72
+                       ->  Hash Join  (cost=67.39..126.57 rows=2400 width=16) (actual time=0.271..0.932 rows=2400.00 loops=1)
+                             Hash Cond: (t_1.trip_id = ft_1.trip_id)
+                             Buffers: shared hit=46
+                             ->  Hash Join  (cost=39.00..91.84 rows=2400 width=20) (actual time=0.178..0.571 rows=2400.00 loops=1)
+                                   Hash Cond: (t_1.passenger_id = p_1.passenger_id)
+                                   Buffers: shared hit=33
+                                   ->  Seq Scan on tickets t_1  (cost=0.00..46.20 rows=2520 width=16) (actual time=0.004..0.080 rows=2400.00 loops=1)
+                                         Buffers: shared hit=21
+                                   ->  Hash  (cost=24.00..24.00 rows=1200 width=4) (actual time=0.169..0.169 rows=1200.00 loops=1)
+                                         Buckets: 2048  Batches: 1  Memory Usage: 59kB
+                                         Buffers: shared hit=12
+                                         ->  Seq Scan on passengers p_1  (cost=0.00..24.00 rows=1200 width=4) (actual time=0.004..0.081 rows=1200.00 loops=1)
+                                               Buffers: shared hit=12
+                             ->  Hash  (cost=19.84..19.84 rows=684 width=4) (actual time=0.090..0.090 rows=684.00 loops=1)
+                                   Buckets: 1024  Batches: 1  Memory Usage: 33kB
+                                   Buffers: shared hit=13
+                                   ->  Seq Scan on flight_trip_details ft_1  (cost=0.00..19.84 rows=684 width=4) (actual time=0.003..0.043 rows=684.00 loops=1)
+                                         Buffers: shared hit=13
+                       ->  Hash  (cost=65.72..65.72 rows=3972 width=4) (actual time=0.463..0.463 rows=3972.00 loops=1)
+                             Buckets: 4096  Batches: 1  Memory Usage: 172kB
+                             Buffers: shared hit=26
+                             ->  Seq Scan on seats s_1  (cost=0.00..65.72 rows=3972 width=4) (actual time=0.006..0.198 rows=3972.00 loops=1)
+                                   Buffers: shared hit=26
+                 ->  Hash  (cost=42.00..42.00 rows=2400 width=8) (actual time=0.356..0.356 rows=2400.00 loops=1)
+                       Buckets: 4096  Batches: 1  Memory Usage: 126kB
+                       Buffers: shared hit=18
+                       ->  Seq Scan on bookings b_1  (cost=0.00..42.00 rows=2400 width=8) (actual time=0.006..0.169 rows=2400.00 loops=1)
+                             Buffers: shared hit=18
+   ->  Nested Loop  (cost=75.83..188.45 rows=2 width=72) (actual time=2.781..2.992 rows=2.00 loops=1)
+         Buffers: shared hit=162
+         ->  Seq Scan on passengers p  (cost=0.00..27.00 rows=1 width=18) (actual time=2.439..2.488 rows=1.00 loops=1)
+               Filter: (passenger_id = (InitPlan 1).col1)
+               Rows Removed by Filter: 1199
+               Buffers: shared hit=102
+         ->  Hash Join  (cost=75.83..161.43 rows=2 width=58) (actual time=0.341..0.503 rows=2.00 loops=1)
                Hash Cond: (s.seat_id = t.seat_id)
-               Buffers: shared hit=1862
-               ->  Seq Scan on seats s  (cost=0.00..2891.68 rows=175968 width=7) (actual time=0.005..4.003 rows=175968.00 loops=1)
-                     Buffers: shared hit=1132
-               ->  Hash  (cost=1299.93..1299.93 rows=1 width=56) (actual time=2.334..2.335 rows=1.00 loops=1)
+               Buffers: shared hit=60
+               ->  Seq Scan on seats s  (cost=0.00..65.72 rows=3972 width=7) (actual time=0.004..0.129 rows=3972.00 loops=1)
+                     Buffers: shared hit=26
+               ->  Hash  (cost=75.81..75.81 rows=2 width=55) (actual time=0.170..0.170 rows=2.00 loops=1)
                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                     Buffers: shared hit=730
-                     ->  Hash Join  (cost=42.01..1299.93 rows=1 width=56) (actual time=0.146..2.333 rows=1.00 loops=1)
+                     Buffers: shared hit=34
+                     ->  Hash Join  (cost=52.52..75.81 rows=2 width=55) (actual time=0.130..0.167 rows=2.00 loops=1)
                            Hash Cond: (ft.trip_id = t.trip_id)
-                           Buffers: shared hit=730
-                           ->  Seq Scan on flight_trip_details ft  (cost=0.00..1109.30 rows=39630 width=26) (actual time=0.002..1.045 rows=39630.00 loops=1)
-                                 Buffers: shared hit=713
-                           ->  Hash  (cost=42.00..42.00 rows=1 width=34) (actual time=0.059..0.059 rows=1.00 loops=1)
+                           Buffers: shared hit=34
+                           ->  Seq Scan on flight_trip_details ft  (cost=0.00..19.84 rows=684 width=26) (actual time=0.003..0.029 rows=684.00 loops=1)
+                                 Buffers: shared hit=13
+                           ->  Hash  (cost=52.50..52.50 rows=2 width=33) (actual time=0.100..0.100 rows=2.00 loops=1)
                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                                 Buffers: shared hit=17
-                                 ->  Seq Scan on tickets t  (cost=0.00..42.00 rows=1 width=34) (actual time=0.020..0.056 rows=1.00 loops=1)
-                                       Filter: (passenger_id = 500)
-                                       Rows Removed by Filter: 1999
-                                       Buffers: shared hit=17
-         ->  Seq Scan on passengers p  (cost=0.00..22.50 rows=1 width=17) (actual time=0.036..0.057 rows=1.00 loops=1)
-               Filter: (passenger_id = 500)
-               Rows Removed by Filter: 999
+                                 Buffers: shared hit=21
+                                 ->  Seq Scan on tickets t  (cost=0.00..52.50 rows=2 width=33) (actual time=0.004..0.096 rows=2.00 loops=1)
+                                       Filter: (passenger_id = (InitPlan 1).col1)
+                                       Rows Removed by Filter: 2398
+                                       Buffers: shared hit=21
+   ->  Materialize  (cost=0.00..48.01 rows=2 width=26) (actual time=0.005..0.028 rows=1.50 loops=2)
+         Storage: Memory  Maximum Storage: 17kB
+         Buffers: shared hit=10
+         ->  Seq Scan on bookings b  (cost=0.00..48.00 rows=2 width=26) (actual time=0.005..0.050 rows=2.00 loops=1)
+               Filter: (passenger_id = (InitPlan 1).col1)
+               Rows Removed by Filter: 1199
                Buffers: shared hit=10
-   ->  Seq Scan on bookings b  (cost=0.00..40.00 rows=1 width=26) (actual time=0.022..0.022 rows=1.00 loops=1)
-         Filter: (passenger_id = 500)
-         Rows Removed by Filter: 499
-         Buffers: shared hit=5
  Planning:
-   Buffers: shared hit=137
- Planning Time: 2.324 ms
- Execution Time: 11.699 ms
-(37 rows)
+   Buffers: shared hit=210 dirtied=1
+ Planning Time: 3.424 ms
+ Execution Time: 3.157 ms
+(78 rows)
 
 ROLLBACK
                                                                            QUERY PLAN                                                                            
 -----------------------------------------------------------------------------------------------------------------------------------------------------------------
- Nested Loop  (cost=1.54..41.65 rows=1 width=90) (actual time=0.043..0.044 rows=1.00 loops=1)
-   Buffers: shared hit=16
-   ->  Nested Loop  (cost=1.12..33.21 rows=1 width=87) (actual time=0.033..0.034 rows=1.00 loops=1)
-         Buffers: shared hit=12
-         ->  Nested Loop  (cost=0.83..24.91 rows=1 width=65) (actual time=0.026..0.027 rows=1.00 loops=1)
-               Buffers: shared hit=9
-               ->  Nested Loop  (cost=0.55..16.60 rows=1 width=39) (actual time=0.019..0.019 rows=1.00 loops=1)
-                     Buffers: shared hit=6
-                     ->  Index Scan using passengers_pkey on passengers p  (cost=0.28..8.29 rows=1 width=17) (actual time=0.009..0.009 rows=1.00 loops=1)
-                           Index Cond: (passenger_id = 500)
+ Nested Loop  (cost=350.57..413.63 rows=2 width=90) (actual time=1.822..1.837 rows=2.00 loops=1)
+   Buffers: shared hit=116
+   InitPlan 1
+     ->  Aggregate  (cost=345.15..345.16 rows=1 width=4) (actual time=1.783..1.784 rows=1.00 loops=1)
+           Buffers: shared hit=90
+           ->  Hash Join  (cost=260.76..338.85 rows=2520 width=4) (actual time=0.803..1.717 rows=2400.00 loops=1)
+                 Hash Cond: ((p_1.passenger_id = b_1.passenger_id) AND (t_1.booking_id = b_1.booking_id))
+                 Buffers: shared hit=90
+                 ->  Hash Join  (cost=182.76..248.25 rows=2400 width=12) (actual time=0.549..1.264 rows=2400.00 loops=1)
+                       Hash Cond: (t_1.seat_id = s_1.seat_id)
+                       Buffers: shared hit=72
+                       ->  Hash Join  (cost=67.39..126.57 rows=2400 width=16) (actual time=0.199..0.692 rows=2400.00 loops=1)
+                             Hash Cond: (t_1.trip_id = ft_1.trip_id)
+                             Buffers: shared hit=46
+                             ->  Hash Join  (cost=39.00..91.84 rows=2400 width=20) (actual time=0.126..0.415 rows=2400.00 loops=1)
+                                   Hash Cond: (t_1.passenger_id = p_1.passenger_id)
+                                   Buffers: shared hit=33
+                                   ->  Seq Scan on tickets t_1  (cost=0.00..46.20 rows=2520 width=16) (actual time=0.003..0.061 rows=2400.00 loops=1)
+                                         Buffers: shared hit=21
+                                   ->  Hash  (cost=24.00..24.00 rows=1200 width=4) (actual time=0.119..0.119 rows=1200.00 loops=1)
+                                         Buckets: 2048  Batches: 1  Memory Usage: 59kB
+                                         Buffers: shared hit=12
+                                         ->  Seq Scan on passengers p_1  (cost=0.00..24.00 rows=1200 width=4) (actual time=0.003..0.048 rows=1200.00 loops=1)
+                                               Buffers: shared hit=12
+                             ->  Hash  (cost=19.84..19.84 rows=684 width=4) (actual time=0.070..0.070 rows=684.00 loops=1)
+                                   Buckets: 1024  Batches: 1  Memory Usage: 33kB
+                                   Buffers: shared hit=13
+                                   ->  Seq Scan on flight_trip_details ft_1  (cost=0.00..19.84 rows=684 width=4) (actual time=0.003..0.029 rows=684.00 loops=1)
+                                         Buffers: shared hit=13
+                       ->  Hash  (cost=65.72..65.72 rows=3972 width=4) (actual time=0.343..0.343 rows=3972.00 loops=1)
+                             Buckets: 4096  Batches: 1  Memory Usage: 172kB
+                             Buffers: shared hit=26
+                             ->  Seq Scan on seats s_1  (cost=0.00..65.72 rows=3972 width=4) (actual time=0.003..0.127 rows=3972.00 loops=1)
+                                   Buffers: shared hit=26
+                 ->  Hash  (cost=42.00..42.00 rows=2400 width=8) (actual time=0.247..0.247 rows=2400.00 loops=1)
+                       Buckets: 4096  Batches: 1  Memory Usage: 126kB
+                       Buffers: shared hit=18
+                       ->  Seq Scan on bookings b_1  (cost=0.00..42.00 rows=2400 width=8) (actual time=0.006..0.092 rows=2400.00 loops=1)
+                             Buffers: shared hit=18
+   ->  Nested Loop  (cost=5.13..51.86 rows=2 width=87) (actual time=1.816..1.826 rows=2.00 loops=1)
+         Buffers: shared hit=110
+         ->  Nested Loop  (cost=4.85..35.26 rows=2 width=65) (actual time=1.810..1.818 rows=2.00 loops=1)
+               Buffers: shared hit=104
+               ->  Nested Loop  (cost=4.57..18.64 rows=2 width=40) (actual time=1.807..1.808 rows=2.00 loops=1)
+                     Buffers: shared hit=98
+                     ->  Index Scan using passengers_pkey on passengers p  (cost=0.28..8.29 rows=1 width=18) (actual time=1.791..1.791 rows=1.00 loops=1)
+                           Index Cond: (passenger_id = (InitPlan 1).col1)
                            Index Searches: 1
-                           Buffers: shared hit=3
-                     ->  Index Scan using idx_bookings_passenger on bookings b  (cost=0.28..8.29 rows=1 width=26) (actual time=0.009..0.009 rows=1.00 loops=1)
-                           Index Cond: (passenger_id = 500)
-                           Index Searches: 1
-                           Buffers: shared hit=3
-               ->  Index Scan using idx_tickets_booking on tickets t  (cost=0.28..8.30 rows=1 width=34) (actual time=0.006..0.007 rows=1.00 loops=1)
+                           Buffers: shared hit=93
+                     ->  Bitmap Heap Scan on bookings b  (cost=4.30..10.32 rows=2 width=26) (actual time=0.015..0.016 rows=2.00 loops=1)
+                           Recheck Cond: (passenger_id = (InitPlan 1).col1)
+                           Heap Blocks: exact=3
+                           Buffers: shared hit=5
+                           ->  Bitmap Index Scan on idx_bookings_passenger  (cost=0.00..4.29 rows=2 width=0) (actual time=0.005..0.005 rows=8.00 loops=1)
+                                 Index Cond: (passenger_id = (InitPlan 1).col1)
+                                 Index Searches: 1
+                                 Buffers: shared hit=2
+               ->  Index Scan using idx_tickets_booking on tickets t  (cost=0.28..8.30 rows=1 width=33) (actual time=0.004..0.004 rows=1.00 loops=2)
                      Index Cond: (booking_id = b.booking_id)
-                     Filter: (passenger_id = 500)
-                     Index Searches: 1
-                     Buffers: shared hit=3
-         ->  Index Scan using flight_trip_details_pkey on flight_trip_details ft  (cost=0.29..8.31 rows=1 width=26) (actual time=0.007..0.007 rows=1.00 loops=1)
+                     Filter: (passenger_id = (InitPlan 1).col1)
+                     Index Searches: 2
+                     Buffers: shared hit=6
+         ->  Index Scan using flight_trip_details_pkey on flight_trip_details ft  (cost=0.28..8.29 rows=1 width=26) (actual time=0.004..0.004 rows=1.00 loops=2)
                Index Cond: (trip_id = t.trip_id)
-               Index Searches: 1
-               Buffers: shared hit=3
-   ->  Index Scan using seats_pkey on seats s  (cost=0.42..8.44 rows=1 width=7) (actual time=0.009..0.009 rows=1.00 loops=1)
+               Index Searches: 2
+               Buffers: shared hit=6
+   ->  Index Scan using seats_pkey on seats s  (cost=0.28..8.30 rows=1 width=7) (actual time=0.004..0.004 rows=1.00 loops=2)
          Index Cond: (seat_id = t.seat_id)
-         Index Searches: 1
-         Buffers: shared hit=4
+         Index Searches: 2
+         Buffers: shared hit=6
  Planning:
-   Buffers: shared hit=18
- Planning Time: 0.238 ms
- Execution Time: 0.064 ms
-(33 rows)
+   Buffers: shared hit=90
+ Planning Time: 0.584 ms
+ Execution Time: 1.919 ms
+(74 rows)
 
-                                                                                                   QUERY PLAN                                                                                                   
-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- Sort  (cost=45874.90..45917.77 rows=17147 width=84) (actual time=113.161..113.375 rows=2960.00 loops=1)
+                                                                               QUERY PLAN                                                                                
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=408.69..409.48 rows=314 width=84) (actual time=1.848..1.852 rows=62.00 loops=1)
    Sort Key: t.planned_departure
-   Sort Method: quicksort  Memory: 332kB
-   Buffers: shared hit=48321
-   ->  Hash Join  (cost=1871.99..44668.98 rows=17147 width=84) (actual time=46.404..112.674 rows=2960.00 loops=1)
+   Sort Method: quicksort  Memory: 29kB
+   Buffers: shared hit=53
+   ->  Hash Join  (cost=228.20..395.67 rows=314 width=84) (actual time=1.582..1.837 rows=62.00 loops=1)
          Hash Cond: (f.route_id = r.route_id)
-         Buffers: shared hit=48321
-         ->  Hash Join  (cost=1824.08..44404.48 rows=17147 width=56) (actual time=46.204..111.824 rows=2960.00 loops=1)
+         Buffers: shared hit=53
+         ->  Hash Join  (cost=222.94..386.38 rows=314 width=56) (actual time=1.557..1.800 rows=62.00 loops=1)
                Hash Cond: ((t.flight_number)::text = (f.flight_number)::text)
-               Buffers: shared hit=48311
-               ->  Hash Join  (cost=1741.63..44276.96 rows=17147 width=52) (actual time=45.873..111.070 rows=2960.00 loops=1)
+               Buffers: shared hit=49
+               ->  Hash Join  (cost=220.65..383.21 rows=314 width=52) (actual time=1.544..1.778 rows=62.00 loops=1)
                      Hash Cond: (t_1.trip_id = t.trip_id)
-                     Buffers: shared hit=48288
-                     ->  GroupAggregate  (cost=1.83..39562.31 rows=235626 width=141) (actual time=0.094..106.700 rows=39630.00 loops=1)
+                     Buffers: shared hit=48
+                     ->  HashAggregate  (cost=189.77..309.19 rows=3412 width=141) (actual time=1.498..1.702 rows=684.00 loops=1)
                            Group Key: t_1.trip_id, a.total_seats
-                           Buffers: shared hit=47575
-                           ->  Incremental Sort  (cost=1.83..25424.75 rows=235626 width=22) (actual time=0.077..74.728 rows=236828.00 loops=1)
-                                 Sort Key: t_1.trip_id, a.total_seats
-                                 Presorted Key: t_1.trip_id
-                                 Full-sort Groups: 6781  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB
-                                 Buffers: shared hit=47575
-                                 ->  Merge Left Join  (cost=1.28..18656.87 rows=235626 width=22) (actual time=0.041..55.408 rows=236828.00 loops=1)
-                                       Merge Cond: (t_1.trip_id = fc.trip_id)
-                                       Buffers: shared hit=47575
-                                       ->  Nested Loop  (cost=0.57..4884.41 rows=39630 width=8) (actual time=0.028..11.521 rows=39630.00 loops=1)
-                                             Buffers: shared hit=6562
-                                             ->  Index Scan using flight_trip_details_pkey on flight_trip_details t_1  (cost=0.29..3653.71 rows=39630 width=8) (actual time=0.008..2.884 rows=39630.00 loops=1)
-                                                   Index Searches: 1
-                                                   Buffers: shared hit=4114
-                                             ->  Memoize  (cost=0.29..0.30 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=39630)
-                                                   Cache Key: t_1.aircraft_id
-                                                   Cache Mode: logical
-                                                   Hits: 38814  Misses: 816  Evictions: 0  Overflows: 0  Memory Usage: 87kB
-                                                   Buffers: shared hit=2448
-                                                   ->  Index Scan using aircraft_aircraft_id_airline_id_key on aircraft a  (cost=0.28..0.29 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=816)
-                                                         Index Cond: (aircraft_id = t_1.aircraft_id)
-                                                         Index Searches: 816
-                                                         Buffers: shared hit=2448
-                                       ->  Index Scan using flight_crew_pkey on flight_crew fc  (cost=0.42..10728.07 rows=235626 width=18) (actual time=0.011..25.902 rows=235626.00 loops=1)
-                                             Index Searches: 1
-                                             Buffers: shared hit=41013
-                     ->  Hash  (cost=1703.75..1703.75 rows=2884 width=51) (actual time=1.904..1.904 rows=2960.00 loops=1)
-                           Buckets: 4096  Batches: 1  Memory Usage: 250kB
-                           Buffers: shared hit=713
-                           ->  Seq Scan on flight_trip_details t  (cost=0.00..1703.75 rows=2884 width=51) (actual time=0.060..1.656 rows=2960.00 loops=1)
+                           Batches: 1  Memory Usage: 153kB
+                           Buffers: shared hit=35
+                           ->  Hash Join  (cost=30.02..104.47 rows=3412 width=22) (actual time=0.082..0.804 rows=3435.00 loops=1)
+                                 Hash Cond: (t_1.aircraft_id = a.aircraft_id)
+                                 Buffers: shared hit=35
+                                 ->  Hash Right Join  (cost=28.39..92.52 rows=3412 width=22) (actual time=0.073..0.530 rows=3435.00 loops=1)
+                                       Hash Cond: (fc.trip_id = t_1.trip_id)
+                                       Buffers: shared hit=34
+                                       ->  Seq Scan on flight_crew fc  (cost=0.00..55.12 rows=3412 width=18) (actual time=0.005..0.114 rows=3412.00 loops=1)
+                                             Buffers: shared hit=21
+                                       ->  Hash  (cost=19.84..19.84 rows=684 width=8) (actual time=0.063..0.064 rows=684.00 loops=1)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 35kB
+                                             Buffers: shared hit=13
+                                             ->  Seq Scan on flight_trip_details t_1  (cost=0.00..19.84 rows=684 width=8) (actual time=0.002..0.031 rows=684.00 loops=1)
+                                                   Buffers: shared hit=13
+                                 ->  Hash  (cost=1.28..1.28 rows=28 width=8) (actual time=0.007..0.007 rows=28.00 loops=1)
+                                       Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                       Buffers: shared hit=1
+                                       ->  Seq Scan on aircraft a  (cost=0.00..1.28 rows=28 width=8) (actual time=0.003..0.004 rows=28.00 loops=1)
+                                             Buffers: shared hit=1
+                     ->  Hash  (cost=30.10..30.10 rows=63 width=51) (actual time=0.041..0.042 rows=62.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 13kB
+                           Buffers: shared hit=13
+                           ->  Seq Scan on flight_trip_details t  (cost=0.00..30.10 rows=63 width=51) (actual time=0.007..0.035 rows=62.00 loops=1)
                                  Filter: ((planned_departure >= (now() - '03:00:00'::interval)) AND (planned_departure <= (now() + '24:00:00'::interval)))
-                                 Rows Removed by Filter: 36670
-                                 Buffers: shared hit=713
-               ->  Hash  (cost=49.42..49.42 rows=2642 width=10) (actual time=0.323..0.323 rows=2642.00 loops=1)
-                     Buckets: 4096  Batches: 1  Memory Usage: 146kB
-                     Buffers: shared hit=23
-                     ->  Seq Scan on flights f  (cost=0.00..49.42 rows=2642 width=10) (actual time=0.003..0.150 rows=2642.00 loops=1)
-                           Buffers: shared hit=23
-         ->  Hash  (cost=26.85..26.85 rows=1685 width=12) (actual time=0.191..0.192 rows=1685.00 loops=1)
-               Buckets: 2048  Batches: 1  Memory Usage: 89kB
-               Buffers: shared hit=10
-               ->  Seq Scan on routes r  (cost=0.00..26.85 rows=1685 width=12) (actual time=0.006..0.096 rows=1685.00 loops=1)
-                     Buffers: shared hit=10
+                                 Rows Removed by Filter: 622
+                                 Buffers: shared hit=13
+               ->  Hash  (cost=1.57..1.57 rows=57 width=10) (actual time=0.010..0.010 rows=57.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                     Buffers: shared hit=1
+                     ->  Seq Scan on flights f  (cost=0.00..1.57 rows=57 width=10) (actual time=0.003..0.005 rows=57.00 loops=1)
+                           Buffers: shared hit=1
+         ->  Hash  (cost=4.56..4.56 rows=56 width=12) (actual time=0.018..0.018 rows=56.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 11kB
+               Buffers: shared hit=4
+               ->  Seq Scan on routes r  (cost=0.00..4.56 rows=56 width=12) (actual time=0.007..0.011 rows=56.00 loops=1)
+                     Buffers: shared hit=4
  Planning:
-   Buffers: shared hit=241
- Planning Time: 2.738 ms
- Execution Time: 113.592 ms
-(62 rows)
+   Buffers: shared hit=217
+ Planning Time: 3.777 ms
+ Execution Time: 1.934 ms
+(56 rows)
 
-                                                                            QUERY PLAN                                                                            
-------------------------------------------------------------------------------------------------------------------------------------------------------------------
- HashAggregate  (cost=1051.53..1116.30 rows=2591 width=106) (actual time=1.940..2.321 rows=2550.00 loops=1)
+                                                                         QUERY PLAN                                                                         
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=81.30..86.37 rows=203 width=106) (actual time=0.285..0.301 rows=56.00 loops=1)
    Group Key: t.trip_id, f.route_id, f.airline_id, a.total_seats
-   Batches: 1  Memory Usage: 345kB
-   Buffers: shared hit=96
-   ->  Hash Join  (cost=943.81..999.71 rows=2591 width=52) (actual time=0.965..1.616 rows=2550.00 loops=1)
+   Batches: 1  Memory Usage: 48kB
+   Buffers: shared hit=29
+   ->  Hash Join  (cost=23.19..77.24 rows=203 width=51) (actual time=0.060..0.246 rows=166.00 loops=1)
          Hash Cond: (t.aircraft_id = a.aircraft_id)
-         Buffers: shared hit=96
-         ->  Hash Join  (cost=911.45..960.51 rows=2591 width=52) (actual time=0.854..1.262 rows=2550.00 loops=1)
+         Buffers: shared hit=29
+         ->  Hash Join  (cost=21.56..75.00 rows=203 width=51) (actual time=0.045..0.215 rows=166.00 loops=1)
                Hash Cond: ((t.flight_number)::text = (f.flight_number)::text)
-               Buffers: shared hit=82
-               ->  Hash Right Join  (cost=829.00..871.25 rows=2591 width=44) (actual time=0.524..0.655 rows=2550.00 loops=1)
+               Buffers: shared hit=28
+               ->  Hash Right Join  (cost=19.28..72.14 rows=203 width=43) (actual time=0.032..0.186 rows=166.00 loops=1)
                      Hash Cond: (tk.trip_id = t.trip_id)
-                     Buffers: shared hit=59
-                     ->  Seq Scan on tickets tk  (cost=0.00..37.00 rows=2000 width=22) (actual time=0.003..0.056 rows=2000.00 loops=1)
-                           Buffers: shared hit=17
-                     ->  Hash  (cost=796.62..796.62 rows=2591 width=26) (actual time=0.396..0.397 rows=2550.00 loops=1)
-                           Buckets: 4096  Batches: 1  Memory Usage: 182kB
-                           Buffers: shared hit=42
-                           ->  Bitmap Heap Scan on flight_trip_details t  (cost=36.94..796.62 rows=2591 width=26) (actual time=0.039..0.241 rows=2550.00 loops=1)
+                     Buffers: shared hit=27
+                     ->  Seq Scan on tickets tk  (cost=0.00..46.20 rows=2520 width=21) (actual time=0.002..0.062 rows=2400.00 loops=1)
+                           Buffers: shared hit=21
+                     ->  Hash  (cost=18.59..18.59 rows=55 width=26) (actual time=0.025..0.026 rows=56.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 12kB
+                           Buffers: shared hit=6
+                           ->  Bitmap Heap Scan on flight_trip_details t  (cost=4.59..18.59 rows=55 width=26) (actual time=0.015..0.023 rows=56.00 loops=1)
                                  Recheck Cond: (trip_date = CURRENT_DATE)
                                  Filter: ((status)::text <> 'Cancelled'::text)
-                                 Rows Removed by Filter: 92
-                                 Heap Blocks: exact=38
-                                 Buffers: shared hit=42
-                                 ->  Bitmap Index Scan on idx_trips_date  (cost=0.00..36.29 rows=2667 width=0) (actual time=0.031..0.031 rows=2642.00 loops=1)
+                                 Rows Removed by Filter: 1
+                                 Heap Blocks: exact=5
+                                 Buffers: shared hit=6
+                                 ->  Bitmap Index Scan on idx_trips_date  (cost=0.00..4.58 rows=57 width=0) (actual time=0.008..0.008 rows=57.00 loops=1)
                                        Index Cond: (trip_date = CURRENT_DATE)
                                        Index Searches: 1
-                                       Buffers: shared hit=4
-               ->  Hash  (cost=49.42..49.42 rows=2642 width=14) (actual time=0.322..0.322 rows=2642.00 loops=1)
-                     Buckets: 4096  Batches: 1  Memory Usage: 151kB
-                     Buffers: shared hit=23
-                     ->  Seq Scan on flights f  (cost=0.00..49.42 rows=2642 width=14) (actual time=0.003..0.165 rows=2642.00 loops=1)
-                           Buffers: shared hit=23
-         ->  Hash  (cost=22.16..22.16 rows=816 width=8) (actual time=0.107..0.107 rows=816.00 loops=1)
-               Buckets: 1024  Batches: 1  Memory Usage: 40kB
-               Buffers: shared hit=14
-               ->  Seq Scan on aircraft a  (cost=0.00..22.16 rows=816 width=8) (actual time=0.013..0.066 rows=816.00 loops=1)
-                     Buffers: shared hit=14
+                                       Buffers: shared hit=1
+               ->  Hash  (cost=1.57..1.57 rows=57 width=14) (actual time=0.009..0.010 rows=57.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                     Buffers: shared hit=1
+                     ->  Seq Scan on flights f  (cost=0.00..1.57 rows=57 width=14) (actual time=0.003..0.005 rows=57.00 loops=1)
+                           Buffers: shared hit=1
+         ->  Hash  (cost=1.28..1.28 rows=28 width=8) (actual time=0.012..0.012 rows=28.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 10kB
+               Buffers: shared hit=1
+               ->  Seq Scan on aircraft a  (cost=0.00..1.28 rows=28 width=8) (actual time=0.007..0.008 rows=28.00 loops=1)
+                     Buffers: shared hit=1
  Planning:
-   Buffers: shared hit=71
- Planning Time: 0.416 ms
- Execution Time: 2.455 ms
+   Buffers: shared hit=61
+ Planning Time: 0.326 ms
+ Execution Time: 0.344 ms
 (42 rows)
 
-                                                                                   QUERY PLAN                                                                                    
----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- Index Scan using mv_monthly_route_revenue_month_route_id_idx on mv_monthly_route_revenue  (cost=0.28..75.27 rows=1087 width=33) (actual time=0.009..0.211 rows=1087.00 loops=1)
-   Index Searches: 1
-   Buffers: shared hit=984
+                                                          QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=3.19..3.33 rows=56 width=42) (actual time=0.029..0.030 rows=56.00 loops=1)
+   Sort Key: month, route_id
+   Sort Method: quicksort  Memory: 28kB
+   Buffers: shared hit=7
+   ->  Seq Scan on mv_monthly_route_revenue  (cost=0.00..1.56 rows=56 width=42) (actual time=0.007..0.008 rows=56.00 loops=1)
+         Buffers: shared hit=1
  Planning:
-   Buffers: shared hit=48
- Planning Time: 1.013 ms
- Execution Time: 0.240 ms
-(7 rows)
+   Buffers: shared hit=47 read=1
+ Planning Time: 0.807 ms
+ Execution Time: 0.037 ms
+(10 rows)
 

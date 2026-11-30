@@ -1,41 +1,80 @@
-      table_name       
------------------------
- aircraft
- aircraft_model_layout
- airlines
- airports
- bookings
- crew
- flight_crew
- flight_trip_details
- flights
- passengers
- payments
- pilots
- route_stops
- routes
- seats
- tickets
-(16 rows)
+ table_name | row_count 
+------------+-----------
+ aircraft   |        28
+(1 row)
 
-        table_name        | estimated_rows 
---------------------------+----------------
- aircraft                 |            816
- aircraft_model_layout    |             21
- airlines                 |             12
- airports                 |             43
- bookings                 |           2000
- crew                     |          35761
- flight_crew              |         235626
- flight_trip_details      |          39630
- flights                  |           2642
- mv_monthly_route_revenue |           1087
- passengers               |           1000
- payments                 |           2000
- pilots                   |          11680
- route_stops              |            499
- routes                   |           1685
- seats                    |         175968
- tickets                  |           2000
-(17 rows)
+      table_name       | row_count 
+-----------------------+-----------
+ aircraft_model_layout |        21
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ airlines   |         8
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ airports   |        25
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ bookings   |      2400
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ crew       |       724
+(1 row)
+
+ table_name  | row_count 
+-------------+-----------
+ flight_crew |      3412
+(1 row)
+
+     table_name      | row_count 
+---------------------+-----------
+ flight_trip_details |       684
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ flights    |        57
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ passengers |      1200
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ payments   |      2400
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ pilots     |       290
+(1 row)
+
+ table_name  | row_count 
+-------------+-----------
+ route_stops |        11
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ routes     |        56
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ seats      |      3972
+(1 row)
+
+ table_name | row_count 
+------------+-----------
+ tickets    |      2400
+(1 row)
 
