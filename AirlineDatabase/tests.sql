@@ -1,466 +1,1126 @@
+-- CMPE 180B: Airline Database Tests
+-- Run after schema.sql, data_gen.sql and roles.sql.
+-- Rollback at the end to preserve existing records.
+
 \set ON_ERROR_STOP on
+\pset pager off
+
 SET TIME ZONE 'UTC';
 
--- Source: member1/tests.sql
--- my tests for the constraints in 01_schema.sql
--- each test tries an insert/delete and checks if it got accepted or rejected.
--- I roll everything back at the end so the data doesn't change.
---
--- psql -d airline -f tests/test_constraints.sql
-
 BEGIN;
 
-CREATE TEMP TABLE test_results (test_name TEXT, should_fail BOOLEAN, failed BOOLEAN, message TEXT);
+CREATE TEMP TABLE test_results (
+    id serial,
+    test_name text,
+    passed boolean,
+    detail text
+);
 
-CREATE FUNCTION pg_temp.run_test(test_name TEXT, sql TEXT, should_fail BOOLEAN) RETURNS void AS $$
-BEGIN
-    EXECUTE sql;
-    INSERT INTO test_results VALUES (test_name, should_fail, false, 'accepted');
-EXCEPTION WHEN OTHERS THEN
-    INSERT INTO test_results VALUES (test_name, should_fail, true, SQLERRM);
-END;
-$$ LANGUAGE plpgsql;
-
--- airports
-SELECT pg_temp.run_test('bad airport code', $$INSERT INTO airports VALUES ('sj1','X','X','X','America/Los_Angeles',0,0)$$, true);
-SELECT pg_temp.run_test('fake timezone', $$INSERT INTO airports VALUES ('ZZZ','X','X','X','Mars/Olympus',0,0)$$, true);
-SELECT pg_temp.run_test('latitude over 90', $$INSERT INTO airports VALUES ('ZZY','X','X','X','UTC',95,0)$$, true);
-SELECT pg_temp.run_test('valid airport', $$INSERT INTO airports VALUES ('OAK','Oakland International','Oakland','United States','America/Los_Angeles',37.7213,-122.2208)$$, false);
-
--- airlines and aircraft
-SELECT pg_temp.run_test('duplicate airline code', $$INSERT INTO airlines (iata_code, name) VALUES ('UA','Fake Air')$$, true);
-SELECT pg_temp.run_test('duplicate tail number', $$INSERT INTO aircraft (airline_id, registration_no, model, total_seats) VALUES (1,'N101AA','Boeing 737-800',160)$$, true);
-SELECT pg_temp.run_test('aircraft with 0 seats', $$INSERT INTO aircraft (airline_id, registration_no, model, total_seats) VALUES (1,'N999ZZ','Boeing 737-800',0)$$, true);
-SELECT pg_temp.run_test('aircraft for airline that does not exist', $$INSERT INTO aircraft (airline_id, registration_no, model, total_seats) VALUES (9999,'N998ZZ','Boeing 737-800',160)$$, true);
-SELECT pg_temp.run_test('delete airline that has planes', $$DELETE FROM airlines WHERE airline_id = 1$$, true);
-
--- routes and stops
-SELECT pg_temp.run_test('route to same airport', $$INSERT INTO routes (departure_airport_code, arrival_airport_code, distance_miles) VALUES ('SJC','SJC',10)$$, true);
-SELECT pg_temp.run_test('route with 0 miles', $$INSERT INTO routes (departure_airport_code, arrival_airport_code, distance_miles) VALUES ('SJC','LAX',0)$$, true);
-SELECT pg_temp.run_test('route to airport that does not exist', $$INSERT INTO routes (departure_airport_code, arrival_airport_code, distance_miles) VALUES ('SJC','QQQ',100)$$, true);
-SELECT pg_temp.run_test('stop at the route origin', $$INSERT INTO route_stops VALUES ((SELECT route_id FROM routes WHERE departure_airport_code = 'SJC' LIMIT 1), 5, 'SJC', 'LAYOVER', 60)$$, true);
-SELECT pg_temp.run_test('bad stop type', $$INSERT INTO route_stops VALUES ((SELECT route_id FROM routes WHERE departure_airport_code = 'SJC' AND arrival_airport_code = 'JFK' LIMIT 1), 5, 'DEN', 'NAP', 60)$$, true);
-SELECT pg_temp.run_test('stop order 0', $$INSERT INTO route_stops VALUES ((SELECT route_id FROM routes WHERE departure_airport_code = 'SJC' AND arrival_airport_code = 'JFK' LIMIT 1), 0, 'DEN', 'LAYOVER', 60)$$, true);
-SELECT pg_temp.run_test('layover over 24 hours', $$INSERT INTO route_stops VALUES ((SELECT route_id FROM routes WHERE departure_airport_code = 'SJC' AND arrival_airport_code = 'JFK' LIMIT 1), 5, 'DEN', 'LAYOVER', 2000)$$, true);
-
--- flights
-SELECT pg_temp.run_test('flight using another airline''s plane',
-    $$INSERT INTO flights VALUES ('UA9999', (SELECT airline_id FROM airlines WHERE iata_code = 'UA'),
-      (SELECT aircraft_id FROM aircraft JOIN airlines USING (airline_id) WHERE iata_code = 'DL' LIMIT 1), 1, '2026-12-01 08:00+00', '2026-12-01 10:00+00')$$, true);
-SELECT pg_temp.run_test('flight number with wrong airline code',
-    $$INSERT INTO flights VALUES ('DL9999', (SELECT airline_id FROM airlines WHERE iata_code = 'UA'),
-      (SELECT aircraft_id FROM aircraft JOIN airlines USING (airline_id) WHERE iata_code = 'UA' LIMIT 1), 1, '2026-12-01 08:00+00', '2026-12-01 10:00+00')$$, true);
-SELECT pg_temp.run_test('bad flight number format', $$INSERT INTO flights VALUES ('UA-12', 3, 1, 1, '2026-12-01 08:00+00', '2026-12-01 10:00+00')$$, true);
-SELECT pg_temp.run_test('overnight flight is allowed',
-    $$INSERT INTO flights VALUES ('UA9998', (SELECT airline_id FROM airlines WHERE iata_code = 'UA'),
-      (SELECT aircraft_id FROM aircraft JOIN airlines USING (airline_id) WHERE iata_code = 'UA' LIMIT 1), 1, '2026-12-01 23:30+00', '2026-12-02 06:10+00')$$, false);
-
--- seats
-SELECT pg_temp.run_test('duplicate seat on same plane', $$INSERT INTO seats (aircraft_id, seat_number, class) VALUES (1, '1A', 'FIRST')$$, true);
-SELECT pg_temp.run_test('bad seat class', $$INSERT INTO seats (aircraft_id, seat_number, class) VALUES (1, '99A', 'LUXURY')$$, true);
-SELECT pg_temp.run_test('bad seat number format', $$INSERT INTO seats (aircraft_id, seat_number, class) VALUES (1, 'A12', 'ECONOMY')$$, true);
-SELECT pg_temp.run_test('more seats than the plane has', $$INSERT INTO seats (aircraft_id, seat_number, class) VALUES (1, '99K', 'ECONOMY')$$, true);
-
-SELECT test_name,
-       CASE WHEN failed = should_fail THEN 'PASS' ELSE 'FAIL' END AS result,
-       left(message, 70) AS message
-FROM test_results;
-
-SELECT count(*) FILTER (WHERE failed = should_fail) AS passed,
-       count(*) FILTER (WHERE failed <> should_fail) AS failed
-FROM test_results;
-
-ROLLBACK;
-
-
--- Source: member2/tests.sql
--- Member 2 Database Test Cases
-
--- Test 1: Verify table records
-SELECT 'passengers' AS table_name, COUNT(*) FROM passengers
-UNION ALL
-SELECT 'bookings', COUNT(*) FROM bookings
-UNION ALL
-SELECT 'tickets', COUNT(*) FROM tickets
-UNION ALL
-SELECT 'payments', COUNT(*) FROM payments;
-
-
--- Test 2: Passenger itinerary lookup
-SELECT
-    p.name,
-    b.booking_id,
-    t.ticket_id,
-    t.trip_id,
-    t.seat_id
-FROM passengers p
-JOIN bookings b ON p.passenger_id = b.passenger_id
-JOIN tickets t ON b.booking_id = t.booking_id
-WHERE p.passenger_id = 500;
-
-
--- Test 3: Check duplicate active seats
-SELECT trip_id, seat_id, COUNT(*)
-FROM tickets
-WHERE status = 'ACTIVE'
-GROUP BY trip_id, seat_id
-HAVING COUNT(*) > 1;
-
-
--- Test 4: Verify cancelled bookings
-SELECT
-    b.booking_id,
-    b.status AS booking_status,
-    t.status AS ticket_status
-FROM bookings b
-JOIN tickets t ON b.booking_id = t.booking_id
-WHERE b.status = 'CANCELLED';
-
-
--- Test 5: Verify payment statuses
-SELECT status, COUNT(*), SUM(amount)
-FROM payments
-GROUP BY status;
-
-
--- Test 6: reserve and cancel using a real available seat; rollback afterward.
-BEGIN;
-SELECT t.trip_id,s.seat_id,t.base_fare FROM flight_trip_details t JOIN seats s USING(aircraft_id)
-WHERE t.status IN ('Scheduled','Delayed','Boarding') AND t.planned_departure>now() AND t.base_fare>0
-AND NOT EXISTS (SELECT 1 FROM tickets k WHERE k.trip_id=t.trip_id AND k.seat_id=s.seat_id AND k.status='ACTIVE')
-ORDER BY t.trip_id,s.seat_id LIMIT 1 \gset
-SELECT reserve_seat((SELECT min(passenger_id) FROM passengers),:trip_id,:seat_id,:base_fare,'CARD') AS test_booking \gset
-SELECT cancel_booking(:test_booking);
-SELECT b.status='CANCELLED' AND t.status='CANCELLED' AND p.status='REFUNDED' AS cancellation_pass
-FROM bookings b JOIN tickets t USING(booking_id) JOIN payments p USING(booking_id) WHERE b.booking_id=:test_booking;
-ROLLBACK;
-
--- Test 7: Verify active seats remain unique
-SELECT COUNT(*) = 0 AS no_double_bookings
-FROM (
-    SELECT trip_id, seat_id
-    FROM tickets
-    WHERE status = 'ACTIVE'
-    GROUP BY trip_id, seat_id
-    HAVING COUNT(*) > 1
-) duplicates;
-
-
--- Source: member3/tests.sql
--- =====================================================================
--- 06_tests.sql
--- Automated tests for the business rules, operations, look-ups, generated
--- data and report totals. Runs inside ONE transaction and rolls back at
--- the end, so your data is left exactly as it was.
---
---   psql -v ON_ERROR_STOP=1 -f 06_tests.sql      (exit code 0 = all passed)
---
--- Needs 04_generate_data.sql and 04b (or the real ticket data) loaded.
--- =====================================================================
-\set QUIET on
-BEGIN;
-
-CREATE TEMP TABLE test_results (id SERIAL, name TEXT, passed BOOLEAN, detail TEXT);
-CREATE TEMP TABLE fx (k TEXT PRIMARY KEY, v TEXT);
-
-CREATE FUNCTION pg_temp.t_check(p_name TEXT, p_ok BOOLEAN, p_detail TEXT DEFAULT '') RETURNS void
-LANGUAGE sql AS $$ INSERT INTO test_results (name, passed, detail) VALUES (p_name, COALESCE(p_ok, false), p_detail) $$;
-
--- run p_sql and expect an error whose message matches p_pattern (changes are rolled back)
-CREATE FUNCTION pg_temp.expect_error(p_name TEXT, p_sql TEXT, p_pattern TEXT) RETURNS void
-LANGUAGE plpgsql AS $$
-BEGIN
-    BEGIN
-        EXECUTE p_sql;
-        RAISE EXCEPTION 'NO_ERROR_RAISED';
-    EXCEPTION WHEN OTHERS THEN
-        IF SQLERRM = 'NO_ERROR_RAISED' THEN
-            PERFORM pg_temp.t_check(p_name, false, 'expected an error but the statement succeeded');
-        ELSE
-            PERFORM pg_temp.t_check(p_name, SQLERRM ILIKE p_pattern, SQLERRM);
-        END IF;
-    END;
-END $$;
-
--- run p_sql and expect it to succeed (changes are kept)
-CREATE FUNCTION pg_temp.expect_ok(p_name TEXT, p_sql TEXT) RETURNS void
-LANGUAGE plpgsql AS $$
-BEGIN
-    BEGIN
-        EXECUTE p_sql;
-        PERFORM pg_temp.t_check(p_name, true);
-    EXCEPTION WHEN OTHERS THEN
-        PERFORM pg_temp.t_check(p_name, false, SQLERRM);
-    END;
-END $$;
-
-CREATE FUNCTION pg_temp.fx(p_k TEXT) RETURNS TEXT LANGUAGE sql AS $$ SELECT v FROM fx WHERE k = p_k $$;
-
--- make a test trip on 2035-01-10 (UTC). Aircraft defaults to the flight's own aircraft.
-CREATE FUNCTION pg_temp.mk_trip(p_flight TEXT, p_dep TEXT, p_arr TEXT, p_aircraft INT DEFAULT NULL) RETURNS INT
-LANGUAGE sql AS $$
-    INSERT INTO flight_trip_details (flight_number, aircraft_id, trip_date, planned_departure, planned_arrival, base_fare)
-    SELECT f.flight_number, COALESCE(p_aircraft, f.aircraft_id), DATE '2035-01-10',
-           (DATE '2035-01-10' + p_dep::time) AT TIME ZONE 'UTC',
-           (DATE '2035-01-10' + p_arr::time) AT TIME ZONE 'UTC', 100
-    FROM flights f WHERE f.flight_number = p_flight
-    RETURNING trip_id
-$$;
-
--- ---------------------------------------------------------------------
--- Fixtures: one airline with >= 7 flights, one captain of that airline,
--- and some other crew for the negative tests.
--- ---------------------------------------------------------------------
-INSERT INTO fx
-SELECT 'airline', airline_id::text FROM (SELECT airline_id FROM flights GROUP BY airline_id HAVING COUNT(DISTINCT aircraft_id) >= 7 ORDER BY airline_id LIMIT 1) a;
-INSERT INTO fx SELECT 'f' || rn, flight_number
-FROM (SELECT flight_number, row_number() OVER (ORDER BY flight_number) rn FROM (SELECT DISTINCT ON (aircraft_id) flight_number, aircraft_id FROM flights WHERE airline_id = pg_temp.fx('airline')::int ORDER BY aircraft_id,flight_number) distinct_planes) x
-WHERE rn <= 7;
-INSERT INTO fx SELECT 'cap', c.crew_id::text FROM crew c JOIN pilots p USING (crew_id)
- WHERE c.airline_id = pg_temp.fx('airline')::int AND c.status = 'Active' AND p.rank = 'Captain'
-   AND NOT EXISTS (SELECT 1 FROM flight_crew fc JOIN flight_trip_details t USING (trip_id) WHERE fc.crew_id = c.crew_id AND t.trip_date >= DATE '2034-01-01')
- ORDER BY c.crew_id LIMIT 1;
-INSERT INTO fx SELECT 'other_airline_pilot', c.crew_id::text FROM crew c JOIN pilots p USING (crew_id)
- WHERE c.airline_id <> pg_temp.fx('airline')::int AND c.status = 'Active' AND p.rank = 'Captain' ORDER BY c.crew_id LIMIT 1;
-INSERT INTO fx SELECT 'inactive', crew_id::text FROM crew
- WHERE airline_id = pg_temp.fx('airline')::int AND status <> 'Active' ORDER BY crew_id LIMIT 1;
-INSERT INTO fx SELECT 'first_officer', c.crew_id::text FROM crew c JOIN pilots p USING (crew_id)
- WHERE c.airline_id = pg_temp.fx('airline')::int AND c.status = 'Active' AND p.rank = 'First Officer' ORDER BY c.crew_id LIMIT 1;
-INSERT INTO fx SELECT 'attendant', crew_id::text FROM crew
- WHERE airline_id = pg_temp.fx('airline')::int AND status = 'Active' AND role = 'Flight Attendant' ORDER BY crew_id LIMIT 1;
-INSERT INTO fx SELECT 'purser', crew_id::text FROM crew
- WHERE airline_id = pg_temp.fx('airline')::int AND status = 'Active' AND role = 'Purser' ORDER BY crew_id LIMIT 1;
-INSERT INTO fx SELECT 'arrived_trip', trip_id::text FROM flight_trip_details WHERE status = 'Arrived' ORDER BY trip_id LIMIT 1;
-INSERT INTO fx SELECT 'cancelled_trip', trip_id::text FROM flight_trip_details WHERE status = 'Cancelled' ORDER BY trip_id LIMIT 1;
-
-SELECT pg_temp.t_check('fixtures found (airline, 7 flights, captain, other-airline pilot, inactive, FO, attendant, purser, arrived/cancelled trip)',
-    (SELECT COUNT(*) FROM fx) = 16, (SELECT COUNT(*)::text || ' of 16 fixtures' FROM fx));
-
--- test trips (all on 2035-01-10, UTC)
-INSERT INTO fx VALUES
- ('tA', pg_temp.mk_trip(pg_temp.fx('f1'), '10:00', '12:00')::text),
- ('tB', pg_temp.mk_trip(pg_temp.fx('f2'), '11:00', '13:00')::text),   -- overlaps tA
- ('tC', pg_temp.mk_trip(pg_temp.fx('f3'), '13:00', '15:00')::text),   -- exactly the rest gap after tA
- ('tD', pg_temp.mk_trip(pg_temp.fx('f4'), '12:59', '14:30')::text),   -- 1 minute short of the rest gap
- ('tE', pg_temp.mk_trip(pg_temp.fx('f5'), '20:00', '22:00')::text);   -- the trip we staff fully
-
--- =====================================================================
--- RULE: no overlapping assignments
--- =====================================================================
-SELECT pg_temp.expect_ok('R1  assign captain to trip A',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tA'), pg_temp.fx('cap')));
-SELECT pg_temp.expect_error('R2  same person on an overlapping trip is rejected',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tB'), pg_temp.fx('cap')), '%overlapping%');
-SELECT pg_temp.expect_error('R3  1 minute short of the rest gap is rejected',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tD'), pg_temp.fx('cap')), '%overlapping%');
-SELECT pg_temp.expect_ok('R4  exactly the rest gap after the previous trip is allowed',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tC'), pg_temp.fx('cap')));
-SELECT pg_temp.expect_error('R5  direct INSERT into flight_crew is also checked (trigger, not just the function)',
-    format('INSERT INTO flight_crew VALUES (%s, %s, ''Captain'')', pg_temp.fx('tB'), pg_temp.fx('cap')), '%overlapping%');
-SELECT pg_temp.expect_error('R6  moving a trip so it overlaps the crew''s other trip is rejected',
-    format('UPDATE flight_trip_details SET planned_departure = (DATE ''2035-01-10'' + TIME ''11:30'') AT TIME ZONE ''UTC'' WHERE trip_id = %s', pg_temp.fx('tC')),
-    '%overlap%');
-
--- aircraft rule
-SELECT pg_temp.expect_error('R7  same aircraft on an overlapping trip is rejected',
-    format('SELECT pg_temp.mk_trip(%L, ''10:30'', ''11:30'', (SELECT aircraft_id FROM flight_trip_details WHERE trip_id = %s))',
-           pg_temp.fx('f6'), pg_temp.fx('tA')), '%Aircraft%');
-SELECT pg_temp.expect_error('R8  aircraft turnaround: 29 min after the previous trip is rejected',
-    format('SELECT pg_temp.mk_trip(%L, ''12:29'', ''13:30'', (SELECT aircraft_id FROM flight_trip_details WHERE trip_id = %s))',
-           pg_temp.fx('f6'), pg_temp.fx('tA')), '%Aircraft%');
-SELECT pg_temp.expect_ok('R9  aircraft turnaround: exactly 30 min after is allowed',
-    format('SELECT pg_temp.mk_trip(%L, ''12:30'', ''13:30'', (SELECT aircraft_id FROM flight_trip_details WHERE trip_id = %s))',
-           pg_temp.fx('f6'), pg_temp.fx('tA')));
-SELECT pg_temp.expect_error('R10 a trip cannot arrive before it departs',
-    format('SELECT pg_temp.mk_trip(%L, ''15:00'', ''14:00'')', pg_temp.fx('f7')), '%check%');
-
--- cancelling frees the crew
-SELECT pg_temp.expect_ok('R11 unassign crew from an open trip',
-    format('SELECT unassign_crew(%s, %s)', pg_temp.fx('tC'), pg_temp.fx('cap')));
-SELECT pg_temp.expect_ok('R12 cancel trip A',
-    format('SELECT update_flight_status(%s, ''Cancelled'')', pg_temp.fx('tA')));
-SELECT pg_temp.expect_ok('R13 a cancelled trip no longer blocks the crew member (B overlaps cancelled A)',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tB'), pg_temp.fx('cap')));
-
--- =====================================================================
--- RULE: who may be assigned
--- =====================================================================
-SELECT pg_temp.expect_error('W1  crew from another airline is rejected',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tE'), pg_temp.fx('other_airline_pilot')), '%airline%');
-SELECT pg_temp.expect_error('W2  crew who are not Active are rejected',
-    format('SELECT assign_crew(%s, %s, ''Cabin Crew'')', pg_temp.fx('tE'), pg_temp.fx('inactive')), '%not Active%');
-SELECT pg_temp.expect_error('W3  a flight attendant cannot be Captain',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tE'), pg_temp.fx('attendant')), '%not a qualified%');
-SELECT pg_temp.expect_error('W4  a First Officer cannot be Captain',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('tE'), pg_temp.fx('first_officer')), '%not a qualified%');
-SELECT pg_temp.expect_error('W5  a purser cannot fill a Cabin Crew position',
-    format('SELECT assign_crew(%s, %s, ''Cabin Crew'')', pg_temp.fx('tE'), pg_temp.fx('purser')), '%not a Flight Attendant%');
-SELECT pg_temp.expect_error('W6  cannot change crew of a finished trip',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('arrived_trip'), pg_temp.fx('cap')), '%Cannot change crew%');
-SELECT pg_temp.expect_error('W7  cannot change crew of a cancelled trip',
-    format('SELECT assign_crew(%s, %s, ''Captain'')', pg_temp.fx('cancelled_trip'), pg_temp.fx('cap')), '%Cannot change crew%');
-SELECT pg_temp.expect_error('W8  the trigger also blocks a direct INSERT on a cancelled trip',
-    format('INSERT INTO flight_crew VALUES (%s, %s, ''Captain'')', pg_temp.fx('cancelled_trip'), pg_temp.fx('cap')), '%cancelled%');
-
--- =====================================================================
--- OPERATION: status workflow (trip E)
--- =====================================================================
-SELECT pg_temp.expect_error('S1  boarding is refused while the crew is incomplete',
-    format('SELECT update_flight_status(%s, ''Boarding'')', pg_temp.fx('tE')), '%crew is not complete%');
-
--- staff trip E completely using the look-up function
-DO $$
+CREATE FUNCTION pg_temp.check_test(n text, q text)
+RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
-    e INT := pg_temp.fx('tE')::int;
-    s v_trip_staffing%ROWTYPE;
-    d TEXT; n INT; r RECORD;
+    ok boolean;
 BEGIN
-    SELECT * INTO s FROM v_trip_staffing WHERE trip_id = e;
-    FOR d, n IN SELECT * FROM (VALUES ('Captain', s.need_captain), ('First Officer', s.need_first_officer),
-                                      ('Purser', s.need_purser), ('Cabin Crew', s.need_cabin_crew)) v LOOP
-        FOR r IN SELECT crew_id FROM available_crew(e, d) LIMIT n LOOP
-            PERFORM assign_crew(e, r.crew_id, d);
-        END LOOP;
-    END LOOP;
-    PERFORM pg_temp.t_check('S2  trip E can be fully staffed from available_crew()', trip_crew_complete(e),
-        (SELECT format('captain %s/%s, FO %s/%s, purser %s/%s, cabin %s/%s', have_captain, need_captain,
-                have_first_officer, need_first_officer, have_purser, need_purser, have_cabin_crew, need_cabin_crew)
-         FROM v_trip_staffing WHERE trip_id = e));
+    EXECUTE q INTO ok;
+
+    INSERT INTO test_results(test_name, passed, detail)
+    VALUES(n, coalesce(ok, false),
+        CASE WHEN ok THEN 'OK'
+        ELSE 'Assertion false or NULL' END);
+
+EXCEPTION WHEN OTHERS THEN
+    INSERT INTO test_results(test_name, passed, detail)
+    VALUES(n, false, SQLSTATE || ': ' || SQLERRM);
 END $$;
 
-SELECT pg_temp.expect_error('S3  over-staffing a position is rejected',
-    format('SELECT assign_crew(%s, (SELECT crew_id FROM available_crew(%s, ''Captain'') LIMIT 1), ''Captain'')', pg_temp.fx('tE'), pg_temp.fx('tE')),
-    '%already has enough crew%');
-SELECT pg_temp.expect_error('S4  the same person cannot be assigned twice to one trip',
-    format('SELECT assign_crew(%s, (SELECT crew_id FROM flight_crew WHERE trip_id = %s AND duty = ''Purser''), ''Cabin Crew'')',
-           pg_temp.fx('tE'), pg_temp.fx('tE')), '%already%');
-SELECT pg_temp.expect_ok('S5  Scheduled -> Boarding once the crew is complete',
-    format('SELECT update_flight_status(%s, ''Boarding'')', pg_temp.fx('tE')));
-SELECT pg_temp.expect_error('S6  Boarding -> Arrived (skipping Departed) is rejected',
-    format('SELECT update_flight_status(%s, ''Arrived'')', pg_temp.fx('tE')), '%Illegal status change%');
-SELECT pg_temp.expect_ok('S7  Boarding -> Departed',
-    format('SELECT update_flight_status(%s, ''Departed'', TIMESTAMPTZ ''2035-01-10 20:05:00+00'')', pg_temp.fx('tE')));
-SELECT pg_temp.t_check('S8  Departed writes actual_departure_time',
-    (SELECT actual_departure_time = TIMESTAMPTZ '2035-01-10 20:05:00+00' FROM flight_trip_details WHERE trip_id = pg_temp.fx('tE')::int));
-SELECT pg_temp.expect_error('S9  arrival time before departure time is rejected',
-    format('SELECT update_flight_status(%s, ''Arrived'', TIMESTAMPTZ ''2035-01-10 19:00:00+00'')', pg_temp.fx('tE')), '%not after departure%');
-SELECT pg_temp.expect_ok('S10 Departed -> Arrived',
-    format('SELECT update_flight_status(%s, ''Arrived'', TIMESTAMPTZ ''2035-01-10 22:03:00+00'')', pg_temp.fx('tE')));
-SELECT pg_temp.t_check('S11 Arrived writes actual_arrival_time',
-    (SELECT actual_arrival_time = TIMESTAMPTZ '2035-01-10 22:03:00+00' FROM flight_trip_details WHERE trip_id = pg_temp.fx('tE')::int));
-SELECT pg_temp.expect_error('S12 Arrived is final',
-    format('SELECT update_flight_status(%s, ''Scheduled'')', pg_temp.fx('tE')), '%Illegal status change%');
-SELECT pg_temp.expect_error('S13 Cancelled is final',
-    format('SELECT update_flight_status(%s, ''Scheduled'')', pg_temp.fx('tA')), '%Illegal status change%');
-SELECT pg_temp.expect_error('S14 unknown trip is rejected',
-    'SELECT update_flight_status(-1, ''Boarding'')', '%does not exist%');
-SELECT pg_temp.expect_error('S15 crew of a finished trip cannot be removed',
-    format('SELECT unassign_crew(%s, (SELECT crew_id FROM flight_crew WHERE trip_id = %s LIMIT 1))', pg_temp.fx('tE'), pg_temp.fx('tE')),
-    '%Cannot change crew%');
-SELECT pg_temp.expect_error('S16 invalid status text violates the table constraint',
-    format('UPDATE flight_trip_details SET status = ''Flying'' WHERE trip_id = %s', pg_temp.fx('tB')), '%check%');
 
--- =====================================================================
--- LOOK-UPS
--- =====================================================================
-SELECT pg_temp.t_check('L1  trip_roster returns every assigned person, captain first',
-    (SELECT COUNT(*) FROM trip_roster(pg_temp.fx('tE')::int)) = (SELECT COUNT(*) FROM flight_crew WHERE trip_id = pg_temp.fx('tE')::int)
-    AND (SELECT duty FROM trip_roster(pg_temp.fx('tE')::int) LIMIT 1) = 'Captain');
-SELECT pg_temp.t_check('L2  trip_roster shows the pilot licence number',
-    (SELECT license_no FROM trip_roster(pg_temp.fx('tE')::int) WHERE duty = 'Captain') LIKE 'ATP-%');
-SELECT pg_temp.t_check('L3  crew_schedule lists the person''s trips on a day, in time order, cancelled ones flagged',
-    (SELECT (array_agg(status::text ORDER BY planned_departure))[1:2] FROM crew_schedule(pg_temp.fx('cap')::int, DATE '2035-01-10', DATE '2035-01-10'))
-        = ARRAY['Cancelled', 'Scheduled']
-    AND (SELECT COUNT(*) FROM crew_schedule(pg_temp.fx('cap')::int, DATE '2035-01-10', DATE '2035-01-10')) >= 2
-    AND (SELECT array_agg(planned_departure) = array_agg(planned_departure ORDER BY planned_departure)
-         FROM crew_schedule(pg_temp.fx('cap')::int, DATE '2035-01-10', DATE '2035-01-10')),
-    'got: ' || COALESCE((SELECT string_agg(status || ' @ ' || planned_departure, ', ' ORDER BY planned_departure)
-                         FROM crew_schedule(pg_temp.fx('cap')::int, DATE '2035-01-10', DATE '2035-01-10')), 'no rows'));
-SELECT pg_temp.t_check('L4  crew_schedule is empty outside the date range',
-    (SELECT COUNT(*) FROM crew_schedule(pg_temp.fx('cap')::int, DATE '2035-02-01', DATE '2035-02-28')) = 0);
-SELECT pg_temp.t_check('L5  available_crew excludes someone who is busy at that time (captain is on trip B)',
-    NOT EXISTS (SELECT 1 FROM available_crew(pg_temp.fx('tD')::int, 'Captain') WHERE crew_id = pg_temp.fx('cap')::int)
-    AND EXISTS (SELECT 1 FROM available_crew(pg_temp.fx('tD')::int, 'Captain')));
-SELECT pg_temp.t_check('L6  available_crew never offers inactive or other-airline crew',
-    NOT EXISTS (SELECT 1 FROM available_crew(pg_temp.fx('tD')::int, 'Cabin Crew') a
-                JOIN crew c ON c.crew_id = a.crew_id
-                WHERE c.status <> 'Active' OR c.airline_id <> pg_temp.fx('airline')::int));
-SELECT pg_temp.t_check('L7  status board only lists trips inside its window',
-    NOT EXISTS (SELECT 1 FROM v_flight_status_board WHERE planned_departure < now() - interval '3 hours' OR planned_departure > now() + interval '24 hours'));
+CREATE FUNCTION pg_temp.reject_test(n text, q text, expected text)
+RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+    msg text;
+    code text;
+BEGIN
+    BEGIN
+        EXECUTE q;
 
--- =====================================================================
--- GENERATED DATA
--- =====================================================================
-SELECT pg_temp.t_check('D1  data exists (crew, pilots, trips, rosters)',
-    (SELECT COUNT(*) FROM crew) > 0 AND (SELECT COUNT(*) FROM pilots) > 0
-    AND (SELECT COUNT(*) FROM flight_trip_details WHERE trip_date < DATE '2035-01-01') > 0
-    AND (SELECT COUNT(*) FROM flight_crew) > 0);
-SELECT pg_temp.t_check('D2  no crew member is double-booked anywhere in the data (with rest gap)',
-    NOT EXISTS (
-        SELECT 1 FROM flight_crew a
-        JOIN flight_crew b ON b.crew_id = a.crew_id AND b.trip_id > a.trip_id
-        JOIN flight_trip_details ta ON ta.trip_id = a.trip_id AND ta.status <> 'Cancelled'
-        JOIN flight_trip_details tb ON tb.trip_id = b.trip_id AND tb.status <> 'Cancelled'
-        WHERE ta.planned_departure - crew_rest_gap() < tb.planned_arrival
-          AND tb.planned_departure < ta.planned_arrival + crew_rest_gap()));
-SELECT pg_temp.t_check('D3  no aircraft is double-booked anywhere in the data',
-    NOT EXISTS (
-        SELECT 1 FROM flight_trip_details a
-        JOIN flight_trip_details b ON b.aircraft_id = a.aircraft_id AND b.trip_id > a.trip_id
-        WHERE a.status <> 'Cancelled' AND b.status <> 'Cancelled'
-          AND a.planned_departure - aircraft_turnaround() < b.planned_arrival
-          AND b.planned_departure < a.planned_arrival + aircraft_turnaround()));
-SELECT pg_temp.t_check('D4  every assigned person works for the flight''s airline and was Active',
-    NOT EXISTS (SELECT 1 FROM flight_crew fc JOIN crew c USING (crew_id)
-                JOIN flight_trip_details t USING (trip_id) JOIN flights f USING (flight_number)
-                WHERE c.airline_id <> f.airline_id OR c.status <> 'Active'));
-SELECT pg_temp.t_check('D5  captains / first officers on rosters really hold that pilot rank',
-    NOT EXISTS (SELECT 1 FROM flight_crew fc LEFT JOIN pilots p USING (crew_id)
-                WHERE fc.duty IN ('Captain', 'First Officer') AND p.rank IS DISTINCT FROM fc.duty));
-SELECT pg_temp.t_check('D6  every trip that has already departed, and every trip with a roster, has a complete crew',
-    NOT EXISTS (SELECT 1 FROM v_trip_staffing s
-                WHERE s.status <> 'Cancelled' AND NOT s.crew_complete AND s.planned_departure < DATE '2034-01-01'
-                  AND (s.planned_departure < now()
-                       OR s.have_captain + s.have_first_officer + s.have_purser + s.have_cabin_crew > 0)));
-SELECT pg_temp.t_check('D7  finished trips have both actual times, unfinished ones have no actual arrival',
-    NOT EXISTS (SELECT 1 FROM flight_trip_details
-                WHERE (status = 'Arrived' AND (actual_departure_time IS NULL OR actual_arrival_time IS NULL))
-                   OR (status IN ('Scheduled', 'Delayed', 'Boarding', 'Cancelled') AND (actual_departure_time IS NOT NULL OR actual_arrival_time IS NOT NULL))));
-SELECT pg_temp.t_check('D8  licence numbers are unique and every pilot has a crew row with role Pilot',
-    (SELECT COUNT(DISTINCT license_no) FROM pilots) = (SELECT COUNT(*) FROM pilots)
-    AND NOT EXISTS (SELECT 1 FROM pilots p JOIN crew c USING (crew_id) WHERE c.role <> 'Pilot'));
+        RAISE EXCEPTION USING
+            ERRCODE = 'ZX001',
+            MESSAGE = 'Unexpected success';
 
--- =====================================================================
--- REPORT TOTALS
--- =====================================================================
-SELECT pg_temp.t_check('F1  route revenue adds up to the ticket total (no double counting)',
-    (SELECT SUM(ticket_revenue) FROM v_trip_load WHERE trip_date < DATE '2034-01-01')
-    = (SELECT COALESCE(SUM(tk.fare), 0) FROM tickets tk JOIN flight_trip_details t USING (trip_id)
-       WHERE tk.status = 'ACTIVE' AND t.status <> 'Cancelled' AND t.trip_date < DATE '2034-01-01'));
-SELECT pg_temp.t_check('F2  no trip is more than 100% full',
-    (SELECT COUNT(*) FROM v_trip_load WHERE load_factor_pct > 100) = 0);
-SELECT pg_temp.t_check('F3  cancelled trips earn no revenue in the reports',
-    (SELECT COUNT(*) FROM v_trip_load l JOIN flight_trip_details t USING (trip_id) WHERE t.status = 'Cancelled') = 0);
-SELECT pg_temp.t_check('F4  every seat is sold at most once per trip',
-    (SELECT COUNT(*) FROM (SELECT 1 FROM tickets WHERE status = 'ACTIVE' GROUP BY trip_id, seat_id HAVING COUNT(*) > 1) d) = 0);
+    EXCEPTION WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS
+            msg = MESSAGE_TEXT,
+            code = RETURNED_SQLSTATE;
+    END;
 
--- ---------------------------------------------------------------------
--- Results
--- ---------------------------------------------------------------------
-\set QUIET off
-SELECT id, CASE WHEN passed THEN 'PASS' ELSE 'FAIL' END AS result, name,
-       CASE WHEN passed THEN '' ELSE detail END AS failure_detail
-FROM test_results ORDER BY id;
+    INSERT INTO test_results(test_name, passed, detail)
+    VALUES(n,
+        code <> 'ZX001'
+        AND (code = expected OR position(expected in msg) > 0),
+        code || ': ' || msg);
+END $$;
 
-SELECT COUNT(*) FILTER (WHERE passed) AS passed, COUNT(*) FILTER (WHERE NOT passed) AS failed, COUNT(*) AS total
+
+-- =========================================================
+-- Member 1: Airports, Airlines, Aircraft, Routes and Flights
+-- =========================================================
+
+-- Check that generated data exists
+
+SELECT pg_temp.check_test('Data: airports',
+    $q$SELECT EXISTS (SELECT 1 FROM airports)$q$);
+
+SELECT pg_temp.check_test('Data: airlines',
+    $q$SELECT EXISTS (SELECT 1 FROM airlines)$q$);
+
+SELECT pg_temp.check_test('Data: aircraft',
+    $q$SELECT EXISTS (SELECT 1 FROM aircraft)$q$);
+
+SELECT pg_temp.check_test('Data: routes',
+    $q$SELECT EXISTS (SELECT 1 FROM routes)$q$);
+
+SELECT pg_temp.check_test('Data: route_stops',
+    $q$SELECT EXISTS (SELECT 1 FROM route_stops)$q$);
+
+SELECT pg_temp.check_test('Data: flights',
+    $q$SELECT EXISTS (SELECT 1 FROM flights)$q$);
+
+SELECT pg_temp.check_test('Data: seats',
+    $q$SELECT EXISTS (SELECT 1 FROM seats)$q$);
+
+SELECT pg_temp.check_test('Data: crew',
+    $q$SELECT EXISTS (SELECT 1 FROM crew)$q$);
+
+SELECT pg_temp.check_test('Data: pilots',
+    $q$SELECT EXISTS (SELECT 1 FROM pilots)$q$);
+
+SELECT pg_temp.check_test('Data: flight_trip_details',
+    $q$SELECT EXISTS (SELECT 1 FROM flight_trip_details)$q$);
+
+SELECT pg_temp.check_test('Data: flight_crew',
+    $q$SELECT EXISTS (SELECT 1 FROM flight_crew)$q$);
+
+SELECT pg_temp.check_test('Data: passengers',
+    $q$SELECT EXISTS (SELECT 1 FROM passengers)$q$);
+
+SELECT pg_temp.check_test('Data: bookings',
+    $q$SELECT EXISTS (SELECT 1 FROM bookings)$q$);
+
+SELECT pg_temp.check_test('Data: tickets',
+    $q$SELECT EXISTS (SELECT 1 FROM tickets)$q$);
+
+SELECT pg_temp.check_test('Data: payments',
+    $q$SELECT EXISTS (SELECT 1 FROM payments)$q$);
+
+
+-- Check aircraft seat totals
+
+SELECT pg_temp.check_test('Aircraft seat totals',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM aircraft a
+        WHERE total_seats <> (
+            SELECT count(*)
+            FROM seats s
+            WHERE s.aircraft_id = a.aircraft_id
+        )
+    )
+    $q$);
+
+
+-- Check flight details view
+
+SELECT pg_temp.check_test('Flight detail view',
+    $q$
+    SELECT (SELECT count(*) FROM v_flight_details)
+        = (SELECT count(*) FROM flights)
+    $q$);
+
+
+-- Check distance calculation
+
+SELECT pg_temp.check_test('Distance zero',
+    $q$SELECT miles_between(0,0,0,0) = 0$q$);
+
+SELECT pg_temp.check_test('Distance one degree',
+    $q$SELECT miles_between(0,0,0,1) BETWEEN 68 AND 70$q$);
+
+
+-- Check ticket status helper
+
+SELECT pg_temp.check_test('Ticket status helper',
+    $q$
+    SELECT is_active_ticket('ACTIVE')
+        AND NOT is_active_ticket('CANCELLED')
+        AND NOT is_active_ticket('REFUNDED')
+    $q$);
+
+
+-- Airport constraints
+
+SELECT pg_temp.reject_test('Invalid airport timezone',
+    $q$
+    UPDATE airports
+    SET timezone = 'Not/AZone'
+    WHERE airport_code = (
+        SELECT min(airport_code) FROM airports
+    )
+    $q$, 'unknown timezone');
+
+SELECT pg_temp.reject_test('Invalid airport code',
+    $q$
+    INSERT INTO airports
+    VALUES ('sj1','X','X','X','UTC',0,0)
+    $q$, '23514');
+
+SELECT pg_temp.reject_test('Invalid latitude',
+    $q$
+    INSERT INTO airports
+    VALUES ('ZZY','X','X','X','UTC',95,0)
+    $q$, '23514');
+
+
+-- Airline and aircraft constraints
+
+SELECT pg_temp.reject_test('Duplicate airline code',
+    $q$
+    INSERT INTO airlines(iata_code, name)
+    SELECT iata_code, 'Test Airline'
+    FROM airlines
+    LIMIT 1
+    $q$, '23505');
+
+SELECT pg_temp.reject_test('Duplicate registration',
+    $q$
+    INSERT INTO aircraft(
+        airline_id, registration_no, model, total_seats
+    )
+    SELECT airline_id, registration_no, model, total_seats
+    FROM aircraft
+    LIMIT 1
+    $q$, '23505');
+
+SELECT pg_temp.reject_test('Zero aircraft capacity',
+    $q$
+    UPDATE aircraft
+    SET total_seats = 0
+    WHERE aircraft_id = (
+        SELECT min(aircraft_id) FROM aircraft
+    )
+    $q$, '23514');
+
+
+-- Route constraints
+
+SELECT pg_temp.reject_test('Invalid route endpoints',
+    $q$
+    UPDATE routes
+    SET arrival_airport_code = departure_airport_code
+    WHERE route_id = (
+        SELECT min(route_id) FROM routes
+    )
+    $q$, '23514');
+
+SELECT pg_temp.reject_test('Zero route distance',
+    $q$
+    UPDATE routes
+    SET distance_miles = 0
+    WHERE route_id = (
+        SELECT min(route_id) FROM routes
+    )
+    $q$, '23514');
+
+SELECT pg_temp.reject_test('Invalid route stop',
+    $q$
+    INSERT INTO route_stops(
+        route_id, stop_order, airport_code
+    )
+    SELECT route_id, 999, departure_airport_code
+    FROM routes
+    LIMIT 1
+    $q$, 'is the origin or destination');
+
+
+-- Flight constraints
+
+SELECT pg_temp.reject_test('Invalid flight prefix',
+    $q$
+    UPDATE flights
+    SET flight_number = 'ZZ9999'
+    WHERE flight_number = (
+        SELECT min(flight_number) FROM flights
+    )
+    $q$, 'should start with');
+
+
+-- Seat constraints
+
+SELECT pg_temp.reject_test('Duplicate seat',
+    $q$
+    INSERT INTO seats(aircraft_id, seat_number, class)
+    SELECT aircraft_id, seat_number, class
+    FROM seats
+    LIMIT 1
+    $q$, '23505');
+
+SELECT pg_temp.reject_test('Invalid seat class',
+    $q$
+    UPDATE seats
+    SET class = 'LUXURY'
+    WHERE seat_id = (
+        SELECT min(seat_id) FROM seats
+    )
+    $q$, '23514');
+
+SELECT pg_temp.reject_test('Invalid seat format',
+    $q$
+    UPDATE seats
+    SET seat_number = 'A12'
+    WHERE seat_id = (
+        SELECT min(seat_id) FROM seats
+    )
+    $q$, '23514');
+
+SELECT pg_temp.reject_test('Aircraft seat limit',
+    $q$
+    INSERT INTO seats(aircraft_id, seat_number, class)
+    SELECT aircraft_id, '99K', 'ECONOMY'
+    FROM aircraft
+    WHERE total_seats = (
+        SELECT count(*)
+        FROM seats s
+        WHERE s.aircraft_id = aircraft.aircraft_id
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM seats s
+        WHERE s.aircraft_id = aircraft.aircraft_id
+            AND seat_number = '99K'
+    )
+    LIMIT 1
+    $q$, 'only has');
+
+
+-- Route and flight search functions
+
+SELECT pg_temp.check_test('Route points endpoints',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM routes r
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM route_points(r.route_id) p
+            WHERE p.point_order = 0
+                AND p.airport_code = r.departure_airport_code
+        )
+        OR NOT EXISTS (
+            SELECT 1
+            FROM route_points(r.route_id) p
+            WHERE p.point_type = 'DESTINATION'
+                AND p.airport_code = r.arrival_airport_code
+        )
+    )
+    $q$);
+
+SELECT pg_temp.check_test('Flight search finds known flight',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM flights f
+        JOIN routes r USING(route_id)
+        CROSS JOIN LATERAL search_flights(
+            r.departure_airport_code,
+            r.arrival_airport_code
+        ) x
+        WHERE x.flight_number = f.flight_number
+    )
+    $q$);
+
+SELECT pg_temp.check_test('Flight search rejects unknown airports',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1 FROM search_flights('ZZZ','ZZZ')
+    )
+    $q$);
+
+SELECT pg_temp.check_test('Airport connectivity view',
+    $q$
+    SELECT (SELECT count(*) FROM v_airport_connectivity)
+        = (SELECT count(*) FROM airports)
+    $q$);
+
+SELECT pg_temp.check_test('Busiest routes totals',
+    $q$
+    SELECT (SELECT sum(daily_flights) FROM v_busiest_routes)
+        = (SELECT count(*) FROM flights)
+    $q$);
+
+
+-- Select a future flight with available seats
+
+CREATE TEMP TABLE fixture AS
+SELECT
+    t.trip_id,
+    t.flight_number,
+    t.aircraft_id,
+    t.planned_departure,
+    t.planned_arrival,
+    (t.planned_departure AT TIME ZONE a.timezone)::date
+        AS local_day,
+    r.departure_airport_code AS origin,
+    r.arrival_airport_code AS destination,
+    free.ids[1] AS seat1,
+    free.ids[2] AS seat2,
+    (
+        SELECT min(seat_id)
+        FROM seats
+        WHERE aircraft_id <> t.aircraft_id
+    ) AS wrong_seat,
+    (
+        SELECT min(passenger_id)
+        FROM passengers
+    ) AS passenger_id
+FROM flight_trip_details t
+JOIN flights f USING(flight_number)
+JOIN routes r USING(route_id)
+JOIN airports a
+    ON a.airport_code = r.departure_airport_code
+
+CROSS JOIN LATERAL (
+    SELECT array_agg(s.seat_id ORDER BY s.seat_id) AS ids
+    FROM seats s
+    WHERE s.aircraft_id = t.aircraft_id
+    AND NOT EXISTS (
+        SELECT 1
+        FROM tickets k
+        WHERE k.trip_id = t.trip_id
+            AND k.seat_id = s.seat_id
+            AND k.status = 'ACTIVE'
+    )
+) free
+
+WHERE t.planned_departure > now()
+    AND t.status = 'Scheduled'
+    AND cardinality(free.ids) >= 2
+
+ORDER BY t.planned_departure, t.trip_id
+LIMIT 1;
+
+
+SELECT pg_temp.check_test('Future test fixture exists',
+    $q$
+    SELECT count(*) = 1
+        AND count(passenger_id) = 1
+        AND count(wrong_seat) = 1
+    FROM fixture
+    $q$);
+
+
+-- Test 41: Check daily local departure
+
+SELECT pg_temp.check_test('Daily local departure',
+    $q$
+    SELECT f.planned_departure =
+        (
+            f.local_day +
+            (fl.scheduled_departure_time
+                AT TIME ZONE a.timezone)::time
+        ) AT TIME ZONE a.timezone
+    FROM fixture f
+    JOIN flights fl USING(flight_number)
+    JOIN airports a ON a.airport_code = f.origin
+    $q$);
+
+
+-- Test 42: Check flight timeline origin
+
+SELECT pg_temp.check_test('Flight timeline origin',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL flight_timeline(
+            f.flight_number, f.local_day
+        ) x
+        WHERE x.point_type = 'ORIGIN'
+            AND x.depart_local =
+                (f.planned_departure AT TIME ZONE x.timezone)
+    )
+    $q$);
+
+
+-- Check departure board
+
+SELECT pg_temp.check_test('Departures board',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL departures_board(
+            f.origin, f.local_day
+        ) x
+        WHERE x.flight_number = f.flight_number
+    )
+    $q$);
+
+
+-- Check flight search by date
+
+SELECT pg_temp.check_test('Date search',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL search_flights_on_date(
+            f.origin, f.destination, f.local_day
+        ) x
+        WHERE x.trip_id = f.trip_id
+            AND x.open_seats >= 2
+    )
+    $q$);
+
+
+-- Check aircraft seat configuration
+
+SELECT pg_temp.check_test('Aircraft seat configuration',
+    $q$
+    SELECT (
+        SELECT sum(num_seats)
+        FROM aircraft_seat_config(f.aircraft_id)
+    ) = (
+        SELECT count(*)
+        FROM seats
+        WHERE aircraft_id = f.aircraft_id
+    )
+    FROM fixture f
+    $q$);
+
+
+-- Check free seats
+
+SELECT pg_temp.check_test('Seat map free seat',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL seat_map(
+            f.flight_number, f.local_day
+        ) m
+        WHERE m.seat_id = f.seat1
+            AND m.available
+    )
+    $q$);
+
+
+-- Check seat map grid
+
+SELECT pg_temp.check_test('Seat map grid',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL seat_map_grid(
+            f.flight_number, f.local_day
+        )
+    )
+    $q$);
+
+
+-- Check seat availability totals
+
+SELECT pg_temp.check_test('Seat availability counts',
+    $q$
+    SELECT bool_and(total = taken + open)
+    FROM fixture f
+    CROSS JOIN LATERAL seat_availability(
+        f.flight_number, f.local_day
+    )
+    $q$);
+
+
+-- =========================================================
+-- Member 2: Passengers, Bookings, Tickets and Payments
+-- =========================================================
+
+CREATE TEMP TABLE test_booking (
+    booking_id int
+);
+
+
+-- Test reservation
+
+SELECT pg_temp.check_test('Reserve seat',
+    $q$
+    WITH b AS (
+        INSERT INTO test_booking
+        SELECT reserve_seat(
+            passenger_id, trip_id, seat1, 125, 'CARD'
+        )
+        FROM fixture
+        RETURNING booking_id
+    )
+    SELECT count(*) = 1 FROM b
+    $q$);
+
+
+-- Check booking was created
+
+SELECT pg_temp.check_test('Booking confirmed',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM bookings
+        JOIN test_booking USING(booking_id)
+        WHERE status = 'CONFIRMED'
+    )
+    $q$);
+
+
+-- Check ticket was created
+
+SELECT pg_temp.check_test('Ticket created',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM tickets t
+        JOIN test_booking b USING(booking_id)
+        JOIN fixture f
+            ON t.trip_id = f.trip_id
+            AND t.seat_id = f.seat1
+        WHERE t.status = 'ACTIVE'
+            AND t.fare = 125
+    )
+    $q$);
+
+
+-- Check payment was created
+
+SELECT pg_temp.check_test('Payment created',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM payments
+        JOIN test_booking USING(booking_id)
+        WHERE amount = 125
+            AND status = 'SUCCESS'
+            AND method = 'CARD'
+    )
+    $q$);
+
+
+-- Check passenger itinerary
+
+SELECT pg_temp.check_test('Passenger itinerary',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM v_passenger_itinerary
+        JOIN test_booking USING(booking_id)
+    )
+    $q$);
+
+
+-- Reserved seat should not be available
+
+SELECT pg_temp.check_test('Reserved seat unavailable',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL seat_map(
+            f.flight_number, f.local_day
+        ) m
+        WHERE m.seat_id = f.seat1
+            AND NOT m.available
+    )
+    $q$);
+
+
+-- Save booking count before invalid reservations
+
+CREATE TEMP TABLE booking_count AS
+SELECT count(*) AS n FROM bookings;
+
+
+-- Duplicate seat reservation should fail
+
+SELECT pg_temp.reject_test('Double booking rejected',
+    $q$
+    SELECT reserve_seat(
+        passenger_id, trip_id, seat1, 125, 'CARD'
+    )
+    FROM fixture
+    $q$, '23505');
+
+
+-- Negative fare should fail
+
+SELECT pg_temp.reject_test('Negative fare rejected',
+    $q$
+    SELECT reserve_seat(
+        passenger_id, trip_id, seat2, -1, 'CARD'
+    )
+    FROM fixture
+    $q$, 'Invalid fare');
+
+
+-- Seat belonging to another aircraft should fail
+
+SELECT pg_temp.reject_test('Wrong aircraft seat rejected',
+    $q$
+    SELECT reserve_seat(
+        passenger_id, trip_id, wrong_seat, 125, 'CARD'
+    )
+    FROM fixture
+    $q$, 'Seat does not belong');
+
+
+-- Check failed reservations did not create bookings
+
+SELECT pg_temp.check_test('Failed reservations atomic',
+    $q$
+    SELECT (SELECT count(*) FROM bookings) = n
+    FROM booking_count
+    $q$);
+
+
+-- Change ticket seat
+
+SELECT pg_temp.check_test('Change ticket seat',
+    $q$
+    SELECT change_ticket_seat(t.ticket_id, f.seat2)
+        IS NOT NULL
+    FROM tickets t
+    JOIN test_booking b USING(booking_id)
+    CROSS JOIN fixture f
+    $q$);
+
+
+-- Verify new seat was saved
+
+SELECT pg_temp.check_test('Seat change persisted',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM tickets t
+        JOIN test_booking USING(booking_id)
+        CROSS JOIN fixture f
+        WHERE t.seat_id = f.seat2
+    )
+    $q$);
+
+
+-- Cancel booking
+
+SELECT pg_temp.check_test('Cancel booking',
+    $q$
+    SELECT cancel_booking(booking_id)::text IS NOT NULL
+    FROM test_booking
+    $q$);
+
+
+-- Verify booking, ticket and payment statuses
+
+SELECT pg_temp.check_test('Cancellation cascades',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM bookings
+        JOIN test_booking USING(booking_id)
+        WHERE status = 'CANCELLED'
+    )
+    AND EXISTS (
+        SELECT 1
+        FROM tickets
+        JOIN test_booking USING(booking_id)
+        WHERE status = 'CANCELLED'
+    )
+    AND EXISTS (
+        SELECT 1
+        FROM payments
+        JOIN test_booking USING(booking_id)
+        WHERE status = 'REFUNDED'
+    )
+    $q$);
+
+
+-- Cancelled seat should become available
+
+SELECT pg_temp.check_test('Cancelled seat released',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL seat_map(
+            f.flight_number, f.local_day
+        ) m
+        WHERE m.seat_id = f.seat2
+            AND m.available
+    )
+    $q$);
+
+
+-- Already cancelled booking should fail
+
+SELECT pg_temp.reject_test('Repeated cancellation',
+    $q$
+    SELECT cancel_booking(booking_id)
+    FROM test_booking
+    $q$, 'already cancelled');
+
+
+-- Verify no duplicate active seats
+
+SELECT pg_temp.check_test('No duplicate active seats',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM tickets
+        WHERE status = 'ACTIVE'
+        GROUP BY trip_id, seat_id
+        HAVING count(*) > 1
+    )
+    $q$);
+
+
+-- Verify every ticket uses the correct aircraft
+
+SELECT pg_temp.check_test('Tickets match aircraft',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM tickets k
+        JOIN seats s USING(seat_id)
+        JOIN flight_trip_details t USING(trip_id)
+        WHERE s.aircraft_id <> t.aircraft_id
+    )
+    $q$);
+
+
+-- Cancelled bookings should not have active tickets
+
+SELECT pg_temp.check_test(
+    'Cancelled bookings have no active tickets',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM bookings b
+        JOIN tickets t USING(booking_id)
+        WHERE b.status = 'CANCELLED'
+            AND t.status = 'ACTIVE'
+    )
+    $q$);
+
+
+-- =========================================================
+-- Member 3: Crew, Flight Trips and Reports
+-- =========================================================
+
+-- Check crew rest and aircraft turnaround rules
+
+SELECT pg_temp.check_test('Rest gap and turnaround',
+    $q$
+    SELECT crew_rest_gap() = interval '60 minutes'
+        AND aircraft_turnaround() = interval '30 minutes'
+    $q$);
+
+
+-- Check staffing view
+
+SELECT pg_temp.check_test('Staffing view rows',
+    $q$
+    SELECT (SELECT count(*) FROM v_trip_staffing)
+        = (SELECT count(*) FROM flight_trip_details)
+    $q$);
+
+
+-- Check crew roster
+
+SELECT pg_temp.check_test('Crew roster',
+    $q$
+    SELECT (
+        SELECT count(*) FROM trip_roster(f.trip_id)
+    ) = (
+        SELECT count(*)
+        FROM flight_crew c
+        WHERE c.trip_id = f.trip_id
+    )
+    FROM fixture f
+    $q$);
+
+
+-- Check crew qualifications
+
+SELECT pg_temp.check_test('Available crew qualification',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM fixture f
+        CROSS JOIN LATERAL available_crew(
+            f.trip_id, 'Captain'
+        ) c
+        WHERE c.pilot_rank IS DISTINCT FROM 'Captain'
+    )
+    AND EXISTS (SELECT 1 FROM fixture)
+    $q$);
+
+
+-- Test 72: Check crew schedule using DATE arguments
+
+SELECT pg_temp.check_test('Crew schedule',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM flight_crew c
+        JOIN flight_trip_details t USING(trip_id)
+        CROSS JOIN LATERAL crew_schedule(
+            c.crew_id,
+            (t.planned_departure AT TIME ZONE 'UTC')::date,
+            (t.planned_departure AT TIME ZONE 'UTC')::date
+        ) x
+        WHERE x.trip_id = t.trip_id
+    )
+    $q$);
+
+
+-- Test 73: Check invalid flight status change
+
+SELECT pg_temp.reject_test('Illegal flight status',
+    $q$
+    SELECT update_flight_status(trip_id, 'Arrived')
+    FROM fixture
+    $q$, 'Illegal status change');
+
+
+-- Check valid flight status change
+
+SELECT pg_temp.check_test('Delay flight',
+    $q$
+    SELECT (update_flight_status(trip_id, 'Delayed')).status
+        = 'Delayed'
+    FROM fixture
+    $q$);
+
+
+-- Check trip load
+
+SELECT pg_temp.check_test('Trip load totals',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM v_trip_load l
+        WHERE seats_sold <> (
+            SELECT count(*)
+            FROM tickets t
+            WHERE t.trip_id = l.trip_id
+                AND t.status = 'ACTIVE'
+        )
+        OR seats_sold > total_seats
+    )
+    $q$);
+
+
+-- Check flight status board time window
+
+SELECT pg_temp.check_test('Status board time window',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM v_flight_status_board
+        WHERE planned_departure NOT BETWEEN
+            now() - interval '3 hours'
+            AND now() + interval '24 hours'
+    )
+    $q$);
+
+
+-- Check revenue materialized view
+
+SELECT pg_temp.check_test('Monthly revenue view exists',
+    $q$
+    SELECT EXISTS (
+        SELECT 1
+        FROM pg_matviews
+        WHERE schemaname = 'public'
+            AND matviewname = 'mv_monthly_route_revenue'
+    )
+    $q$);
+
+
+-- Check for overlapping crew assignments
+
+SELECT pg_temp.check_test('No crew schedule overlap',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM flight_crew a
+        JOIN flight_crew b
+            ON a.crew_id = b.crew_id
+            AND a.trip_id < b.trip_id
+        JOIN flight_trip_details ta
+            ON ta.trip_id = a.trip_id
+        JOIN flight_trip_details tb
+            ON tb.trip_id = b.trip_id
+        WHERE ta.status <> 'Cancelled'
+            AND tb.status <> 'Cancelled'
+            AND ta.planned_departure - crew_rest_gap()
+                < tb.planned_arrival
+            AND tb.planned_departure
+                < ta.planned_arrival + crew_rest_gap()
+    )
+    $q$);
+
+
+-- Check for overlapping aircraft assignments
+
+SELECT pg_temp.check_test('No aircraft schedule overlap',
+    $q$
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM flight_trip_details a
+        JOIN flight_trip_details b
+            ON a.aircraft_id = b.aircraft_id
+            AND a.trip_id < b.trip_id
+        WHERE a.status <> 'Cancelled'
+            AND b.status <> 'Cancelled'
+            AND a.planned_departure - aircraft_turnaround()
+                < b.planned_arrival
+            AND b.planned_departure
+                < a.planned_arrival + aircraft_turnaround()
+    )
+    $q$);
+
+
+-- Verify revenue matches active ticket sales
+
+SELECT pg_temp.check_test('Revenue matches active tickets',
+    $q$
+    SELECT (
+        SELECT coalesce(sum(ticket_revenue), 0)
+        FROM v_trip_load
+    ) = (
+        SELECT coalesce(sum(k.fare), 0)
+        FROM tickets k
+        JOIN flight_trip_details t USING(trip_id)
+        WHERE k.status = 'ACTIVE'
+            AND t.status <> 'Cancelled'
+    )
+    $q$);
+
+
+-- =========================================================
+-- Database Role and Permission Tests
+-- =========================================================
+
+-- Reader can view flight data
+
+SELECT pg_temp.check_test('Reader can select',
+    $q$
+    SELECT has_table_privilege(
+        'app_reader', 'flights', 'SELECT'
+    )
+    $q$);
+
+
+-- Reader cannot create bookings
+
+SELECT pg_temp.check_test('Reader cannot insert booking',
+    $q$
+    SELECT NOT has_table_privilege(
+        'app_reader', 'bookings', 'INSERT'
+    )
+    $q$);
+
+
+-- Operator can create reservations
+
+SELECT pg_temp.check_test('Operator can reserve',
+    $q$
+    SELECT has_table_privilege(
+        'app_operator', 'bookings', 'INSERT'
+    )
+    AND has_table_privilege(
+        'app_operator', 'tickets', 'INSERT'
+    )
+    AND has_table_privilege(
+        'app_operator', 'payments', 'INSERT'
+    )
+    AND has_sequence_privilege(
+        'app_operator', 'bookings_booking_id_seq', 'USAGE'
+    )
+    $q$);
+
+
+-- Operator cannot delete flights
+
+SELECT pg_temp.check_test('Operator cannot delete flights',
+    $q$
+    SELECT NOT has_table_privilege(
+        'app_operator', 'flights', 'DELETE'
+    )
+    $q$);
+
+
+-- Both operator accounts inherit permissions
+
+SELECT pg_temp.check_test('Operator logins inherit role',
+    $q$
+    SELECT pg_has_role(
+        'airline_operator1', 'app_operator', 'USAGE'
+    )
+    AND pg_has_role(
+        'airline_operator2', 'app_operator', 'USAGE'
+    )
+    $q$);
+
+
+-- =========================================================
+-- Test Results
+-- =========================================================
+
+\echo === Test Results ===
+
+SELECT
+    id,
+    test_name,
+    CASE
+        WHEN passed THEN 'PASS'
+        ELSE 'FAIL'
+    END AS result,
+    detail
+FROM test_results
+ORDER BY id;
+
+
+-- Display total, passed and failed tests
+
+SELECT
+    count(*) AS total,
+    count(*) FILTER (WHERE passed) AS passed,
+    count(*) FILTER (WHERE NOT passed) AS failed
 FROM test_results;
 
-DO $$
-DECLARE n INT;
-BEGIN
-    SELECT COUNT(*) INTO n FROM test_results WHERE NOT passed;
-    IF n > 0 THEN RAISE EXCEPTION '% test(s) FAILED', n; END IF;
-END $$;
+
+-- Check whether all tests passed
+
+SELECT count(*) FILTER (WHERE NOT passed) = 0
+    AS all_passed
+FROM test_results \gset
+
+
+-- Undo changes made during testing
 
 ROLLBACK;
 
+
+\if :all_passed
+    \echo ALL TESTS PASSED
+\else
+    \echo SOME TESTS FAILED - see results above
+    DO $$
+    BEGIN
+        RAISE EXCEPTION 'Airline test suite failed';
+    END $$;
+\endif
