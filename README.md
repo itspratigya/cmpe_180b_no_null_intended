@@ -33,22 +33,23 @@ We used PostgreSQL 18 and Python 3.11 on Windows and Mac.
 The generator is kept intentionally of the project's scale with no table exceeding 5000 records : 25 airports, 8 airlines, 28 aircraft, 12 days of trips and 1,200 passengers. The exact row counts are produced by `database_counts.sql`; record them here after your final run:
 
 | Table | Rows |
-|aircraft|28:|
-|aircraft_model_layout|21:|
-|airports|25:|
-|airlines|8:|
-|flights|57:|
-|routes|56:|
-|route_stops|11:|
-|seats|3972:|
-|passengers|1200:|
-|bookings|2400:|
-|payments|2400:|
-|tickets|2400:|
-|crew|724:|
-|pilots|290:|
-|flight_crew|3412:|
-|flight_trip_details|684:|
+|---|---:|
+| aircraft | 28 |
+| aircraft_model_layout | 21 |
+| airports | 25 |
+| airlines | 8 |
+| flights | 57 |
+| routes | 56 |
+| route_stops | 11 |
+| seats | 3,972 |
+| passengers | 1,200 |
+| bookings | 2,400 |
+| payments | 2,400 |
+| tickets | 2,400 |
+| crew | 724 |
+| pilots | 290 |
+| flight_crew | 3,412 |
+| flight_trip_details | 684 |
 
 Some numbers change from run to run because the generator uses the current date.
 
