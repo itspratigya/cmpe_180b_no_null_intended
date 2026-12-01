@@ -1,0 +1,157 @@
+BEGIN
+CREATE TABLE
+CREATE FUNCTION
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+ run_test 
+----------
+ 
+(1 row)
+
+                test_name                 | result |                                message                                 
+------------------------------------------+--------+------------------------------------------------------------------------
+ bad airport code                         | PASS   | new row for relation "airports" violates check constraint "airports_ai
+ fake timezone                            | PASS   | unknown timezone Mars/Olympus for airport ZZZ
+ latitude over 90                         | PASS   | new row for relation "airports" violates check constraint "airports_la
+ valid airport                            | PASS   | accepted
+ duplicate airline code                   | PASS   | duplicate key value violates unique constraint "airlines_iata_code_key
+ duplicate tail number                    | PASS   | duplicate key value violates unique constraint "aircraft_registration_
+ aircraft with 0 seats                    | PASS   | new row for relation "aircraft" violates check constraint "aircraft_to
+ aircraft for airline that does not exist | PASS   | insert or update on table "aircraft" violates foreign key constraint "
+ delete airline that has planes           | PASS   | update or delete on table "airlines" violates RESTRICT setting of fore
+ route to same airport                    | PASS   | new row for relation "routes" violates check constraint "routes_check"
+ route with 0 miles                       | PASS   | new row for relation "routes" violates check constraint "routes_distan
+ route to airport that does not exist     | PASS   | insert or update on table "routes" violates foreign key constraint "ro
+ stop at the route origin                 | PASS   | stop SJC is the origin or destination of route 1049
+ bad stop type                            | PASS   | new row for relation "route_stops" violates check constraint "route_st
+ stop order 0                             | PASS   | new row for relation "route_stops" violates check constraint "route_st
+ layover over 24 hours                    | PASS   | new row for relation "route_stops" violates check constraint "route_st
+ flight using another airline's plane     | PASS   | insert or update on table "flights" violates foreign key constraint "f
+ flight number with wrong airline code    | PASS   | flight DL9999 should start with UA
+ bad flight number format                 | PASS   | new row for relation "flights" violates check constraint "flights_flig
+ overnight flight is allowed              | PASS   | accepted
+ duplicate seat on same plane             | PASS   | duplicate key value violates unique constraint "seats_aircraft_id_seat
+ bad seat class                           | PASS   | new row for relation "seats" violates check constraint "seats_class_ch
+ bad seat number format                   | PASS   | new row for relation "seats" violates check constraint "seats_seat_num
+ more seats than the plane has            | PASS   | aircraft 1 only has 190 seats
+(24 rows)
+
+ passed | failed 
+--------+--------
+     24 |      0
+(1 row)
+
+ROLLBACK
