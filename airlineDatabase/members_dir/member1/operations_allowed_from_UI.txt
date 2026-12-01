@@ -1,0 +1,10 @@
+Flight details: SELECT * FROM v_flight_details WHERE flight_number = $1; input flight number.
+Route points: route_points(route_id).
+Timeline: flight_timeline(flight_number, date); local timestamp display and timezone.
+Flight search: search_flights(origin_code,destination_code).
+Dated search: search_flights_on_date(origin_code,destination_code,date,optional_class).
+Departures: departures_board(airport_code,date).
+Seat layout: aircraft_seat_config(aircraft_id).
+Seat map / grid / availability: seat_map, seat_map_grid, seat_availability(flight_number,date).
+Route and airport summaries: v_busiest_routes, v_airport_connectivity; no inputs, optional filters.
+Use bound parameters. Local clock fields are display values, not stored instants.
