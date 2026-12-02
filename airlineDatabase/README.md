@@ -4,7 +4,7 @@ PostgreSQL schema, sample data, tests and optimization for the airline project.
 
 Use a **fresh, empty database**. The data generator resets data, so never run it on a database you want to keep. Do not run the per-member scripts, as in memebrs_dir against this database.
 
-The generator is a small version for a class project. Few tables like airports, airlines, aircrafts have smaller number of data because other tables entries are based on multiplication of the size of these tables hence cascading multiplication can cause data of the order of 100K for some tables. For data generation it is ensured that no table holds records more than 5000. Tables include 25 airports, 8 airlines, 28 aircraft, up to 10 route candidates per airline, 12 days of trips (5 days back, 6 ahead, plus today) and 1,200 passengers by default. Flight and booking counts depend on scheduling and available seats. Each trip needs one captain, one first officer, one purser and up to 2 cabin crew.
+The generator is a medium version for the class project. Few tables like airports, airlines, aircrafts have smaller number of data because other tables entries are based on multiplication of the size of these tables hence cascading multiplication can cause data of the order of 100K for some tables. For data generation it is ensured that no table holds records more than 5000. Tables include 25 airports, 8 airlines, 28 aircraft, up to 10 route candidates per airline, 12 days of trips (5 days back, 6 ahead, plus today) and 1,200 passengers by default. Flight and booking counts depend on scheduling and available seats. Each trip needs one captain, one first officer, one purser and up to 2 cabin crew.
 
 ## Files
 
