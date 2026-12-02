@@ -1391,6 +1391,25 @@ LANGUAGE sql STABLE AS $$
     ORDER BY CASE fc.duty WHEN 'Captain' THEN 1 WHEN 'First Officer' THEN 2 WHEN 'Purser' THEN 3 ELSE 4 END, c.name
 $$;
 
+-- Lookup crew schedule
+CREATE OR REPLACE FUNCTION crew_schedule(p_crew_id INT, p_from TIMESTAMPTZ, p_to TIMESTAMPTZ)
+RETURNS TABLE (trip_id INT, flight_number VARCHAR, route TEXT,
+               planned_departure TIMESTAMPTZ, planned_arrival TIMESTAMPTZ, status VARCHAR, duty VARCHAR)
+LANGUAGE sql STABLE AS $$
+    SELECT t.trip_id, t.flight_number,
+           r.departure_airport_code || ' -> ' || r.arrival_airport_code,
+           t.planned_departure, t.planned_arrival, t.status, fc.duty
+    FROM flight_crew fc
+    JOIN flight_trip_details t ON t.trip_id = fc.trip_id
+    JOIN flights f ON f.flight_number = t.flight_number
+    JOIN routes  r ON r.route_id = f.route_id
+    WHERE fc.crew_id = p_crew_id
+      AND t.planned_departure >= p_from
+      AND t.planned_departure <  p_to
+    ORDER BY t.planned_departure;
+$$;
+
+
 -- One person's schedule between two dates
 CREATE OR REPLACE FUNCTION crew_schedule(p_crew_id INT, p_from DATE, p_to DATE)
 RETURNS TABLE (trip_id INT, flight_number VARCHAR, route TEXT,
