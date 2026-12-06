@@ -17,7 +17,7 @@ The generator is a medium version for the class project. Few tables like airport
 | `database_counts.sql` | Row counts per table                                             |
 | `optimization.sql` | Index and query-plan checks                                      |
 | roles file | Roles `airline_operator1` / `airline_operator2` and the UI users |
-| `tests/`, `results/` | Test scripts and saved outputs                                   |
+| `*_results/` | Test scripts and saved outputs                                   |
 
 
 ## Set up (Windows, PowerShell, run from the repository root)
@@ -26,6 +26,8 @@ The generator is a medium version for the class project. Few tables like airport
 & "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres airline_db
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline_db -v ON_ERROR_STOP=1 -f database/run_all.sql
 ```
+
+If you want to run each file separately from the psql tool, then run the files in this order: schema.sql -> data_gen.sql -> tests.sql -> optimization.sql.
 
 Enter the PostgreSQL password when asked. NOTICE messages are normal. Check the exit code (`echo $LASTEXITCODE`); it should be 0. Apply the roles file **after** the data is generated.
 
