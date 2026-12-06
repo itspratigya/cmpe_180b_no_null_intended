@@ -27,7 +27,7 @@ The generator is a medium version for the class project. Few tables like airport
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline_db -v ON_ERROR_STOP=1 -f database/run_all.sql
 ```
 
-If you want to run each file separately from the psql tool, then run the files in this order: schema.sql -> data_gen.sql -> tests.sql -> optimization.sql.
+If you want to run each file separately from the psql tool, then run the files in this order: schema.sql -> data_gen.sql -> tests.sql -> roles.sql.
 
 Enter the PostgreSQL password when asked. NOTICE messages are normal. Check the exit code (`echo $LASTEXITCODE`); it should be 0. Apply the roles file **after** the data is generated.
 
