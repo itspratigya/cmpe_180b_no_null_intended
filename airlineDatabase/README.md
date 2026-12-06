@@ -12,22 +12,28 @@ The generator is a medium version for the class project. Few tables like airport
 |---|------------------------------------------------------------------|
 | `schema.sql` | Tables, constraints, functions, triggers, views                  |
 | `data_gen.sql` | Sample data generation                                           |
+| `roles.sql` | Roles and users `airline_operator1` / `airline_operator2` for UI connection |
 | `run_all.sql` | Runs the schema and data scripts in the right order              |
 | `tests.sql` | Integration tests                                                |
 | `database_counts.sql` | Row counts per table                                             |
 | `optimization.sql` | Index and query-plan checks                                      |
-| roles file | Roles `airline_operator1` / `airline_operator2` and the UI users |
-| `*_results/` | Test scripts and saved outputs                                   |
+| `database_results.txt` `integration_test_results.txt` `optimization_results.txt` | Saved results and outputs from different tests     |
+| `members_dir` | Individual member's code stored for referance       |
 
 
-## Set up (Windows, PowerShell, run from the repository root)
+## Set up 
 
+### Option 1: (Postgres and psql tools)
+Create database `airline` in postgres Pgadmin tool. Then open psql tool from the database and run each file separately in the order : schema.sql -> data_gen.sql -> tests.sql -> roles.sql. Then you can run the test files in any order. 
+Command to run an sql file directly from psql tool: ``` \i absolute_file_path ```
+
+
+### Option 2: (Windows, PowerShell, run from the repository root)
 ```powershell
-& "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres airline_db
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline_db -v ON_ERROR_STOP=1 -f database/run_all.sql
+& "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres airline
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline -v ON_ERROR_STOP=1 -f database/run_all.sql
 ```
 
-If you want to run each file separately from the psql tool, then run the files in this order: schema.sql -> data_gen.sql -> tests.sql -> roles.sql.
 
 Enter the PostgreSQL password when asked. NOTICE messages are normal. Check the exit code (`echo $LASTEXITCODE`); it should be 0. Apply the roles file **after** the data is generated.
 
@@ -39,11 +45,11 @@ REFRESH MATERIALIZED VIEW mv_monthly_route_revenue;
 
 The monthly summary in the UI stays empty until this has run.
 
-### Mac / Linux
+### Option 3: Mac / Linux
 
 ```bash
-createdb airline_db
-psql -d airline_db -v ON_ERROR_STOP=1 -f database/run_all.sql
+createdb airline
+psql -d airline -v ON_ERROR_STOP=1 -f database/run_all.sql
 ```
 
 ## Check the database
@@ -65,7 +71,7 @@ Exact row counts:
 ## Tests
 
 ```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline_db -v ON_ERROR_STOP=1 -f database/tests.sql
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline -v ON_ERROR_STOP=1 -f database/tests.sql
 ```
 
 Read the results as well as the exit code. Run the tests again after optimization to confirm nothing broke.
@@ -106,7 +112,7 @@ WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
 ## Optimization
 
 ```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline_db -v ON_ERROR_STOP=1 -f database/optimization.sql
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d airline -v ON_ERROR_STOP=1 -f database/optimization.sql
 ```
 
 This shows query plans and execution times (EXPLAIN ANALYZE), comparing index scans discouraged against the normal planner. Constraints are not removed. Times vary between runs, so compare with the saved file in `results/` rather than expecting identical numbers.
@@ -114,9 +120,9 @@ This shows query plans and execution times (EXPLAIN ANALYZE), comparing index sc
 ## Save results
 
 ```powershell
-psql -U postgres -d airline_db -v ON_ERROR_STOP=1 -f database/tests.sql        > database/results/test_results.txt 2>&1
-psql -U postgres -d airline_db -v ON_ERROR_STOP=1 -f database/optimization.sql > database/results/optimization_results.txt 2>&1
-psql -U postgres -d airline_db -f database/database_counts.sql                  > database/results/database_counts.txt 2>&1
+psql -U postgres -d airline -v ON_ERROR_STOP=1 -f database/tests.sql        > database/results/test_results.txt 2>&1
+psql -U postgres -d airline -v ON_ERROR_STOP=1 -f database/optimization.sql > database/results/optimization_results.txt 2>&1
+psql -U postgres -d airline -f database/database_counts.sql                  > database/results/database_counts.txt 2>&1
 ```
 
 (Use the full path to `psql.exe` if it is not on your PATH.) Re-save the files after any SQL change so they never go stale.
