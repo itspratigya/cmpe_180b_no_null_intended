@@ -15,10 +15,13 @@ A PostgreSQL database for flights, passengers, bookings, tickets, payments and f
 ## Repository layout
 
 ```
-database/   SQL files (schema, data, tests, roles), saved test results     -> database/README.md
-ui/         Streamlit app (login, six pages)                               -> ui/README.md
+database/   SQL files (schema, data, queries, tests, roles), saved test results     -> database/README.md
+ui/         Streamlit app (login, six pages)                                        -> ui/README.md
 docs/       ER diagram, presentation deck, report
 ```
+
+##Documents
+All project related documents can be found in docs directory. It contains ER Diagram, Final project report, presentation dec, etc.
 
 ## Quick start
 
