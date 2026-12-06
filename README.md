@@ -20,8 +20,9 @@ ui/         Streamlit app (login, six pages)                                    
 docs/       ER diagram, presentation deck, report
 ```
 
-##Documents
+## Documents
 All project related documents can be found in docs directory. It contains ER Diagram, Final project report, presentation dec, etc.
+
 
 ## Quick start
 
